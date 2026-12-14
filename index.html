@@ -9,7 +9,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="MOD Check">
 <title>MOD ตรวจโต๊ะ</title>
-<link rel="icon" id="favicon" href="data:,">
+<link rel="icon" id="favicon" type="image/svg+xml" href="icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
@@ -459,10 +462,10 @@ function toast(msg, icon = "check-circle") {
 function logoSVG(size = 40) {
   let ticks = "";
   for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6, r1 = i % 3 ? 25 : 22, r2 = 28.5;
+    const a = i * Math.PI / 6, r1 = i % 3 ? 25.5 : 21.5, r2 = 28.5;
     ticks += `<line x1="${(32 + r1 * Math.sin(a)).toFixed(1)}" y1="${(32 - r1 * Math.cos(a)).toFixed(1)}" x2="${(32 + r2 * Math.sin(a)).toFixed(1)}" y2="${(32 - r2 * Math.cos(a)).toFixed(1)}"/>`;
   }
-  return `<svg class="logo-mark" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="MOD Check"><circle cx="32" cy="32" r="32" fill="#0E0E0E"/><g stroke="#C8F031" stroke-width="3" stroke-linecap="round">${ticks}</g><circle cx="32" cy="32" r="15.5" fill="#C8F031"/><path d="M24.5 32.5l5.2 5.2 9.8-10.4" fill="none" stroke="#0E0E0E" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg class="logo-mark" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="MOD Check"><circle cx="32" cy="32" r="32" fill="#0E0E0E"/><circle cx="32" cy="32" r="31.5" fill="#1F1F1F"/><g stroke="#C8F031" stroke-width="3" stroke-linecap="round">${ticks}</g><circle cx="32" cy="32" r="15.5" fill="#C8F031"/><path d="M24.5 32.5l5.2 5.2 9.8-10.4" fill="none" stroke="#0E0E0E" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 /* ================= Loader / alert / success ================= */
@@ -670,7 +673,8 @@ function renderHome() {
     <button class="mcard" id="goReport"><div class="pat pat-a"></div><div class="lb"><b>สรุปวันนี้</b><small>ปิดการขาย · PDF</small></div></button>
     <button class="mcard" id="goAM"><div class="pat pat-b"></div><div class="lb"><b>หลังบ้าน AM</b><small>วิเคราะห์ทุกสาขา</small></div></button>
   </div>
-  <p class="meta" style="justify-content:center;margin-top:var(--sp-300)">มาตรฐาน · ดื่ม ${STD.drink} · จานแรก ${STD.first} · ครบ ${STD.last} นาที</p>`;
+  <p class="meta" style="justify-content:center;margin-top:var(--sp-300)">มาตรฐาน · ดื่ม ${STD.drink} · จานแรก ${STD.first} · ครบ ${STD.last} นาที</p>
+  <p class="meta" style="justify-content:center"><a href="manual.html" style="color:var(--ink-2)">${ic("book-open")}คู่มือการใช้งาน</a></p>`;
 
   setSync();
   const nw = () => { vibrate(); newDraft(); go("check"); };
@@ -1241,7 +1245,6 @@ function renderSettings(first) {
 /* ================= Boot ================= */
 function boot() {
   $("#splashLogo").innerHTML = logoSVG(96);
-  $("#favicon").href = "data:image/svg+xml," + encodeURIComponent(logoSVG(64).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
   const start = location.hash === "#am" ? "am" : "home";
   go(start);
   if (start === "home" && (!BRANCHES.includes(settings.branch) || !settings.mod)) renderSettings(true);

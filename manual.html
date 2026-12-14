@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>คู่มือ MOD ตรวจโต๊ะ</title>
+<link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0E0E0E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EDEDE8;--card:#FFF;--ink:#0E0E0E;--ink-2:#62625D;--line:#DADAD3;--lime:#C8F031;--green:#0B7A3B;--red:#B4141C;--chip:#E2E2DB}
+@media (prefers-color-scheme:dark){:root{--bg:#0E0E0E;--card:#1A1A1A;--ink:#FFF;--ink-2:#A3A39C;--line:#2E2E2E;--green:#3DD27F;--red:#FF6B6B;--chip:#262626}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/24px "Anuphan",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:680px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+header img{width:56px;height:56px;border-radius:12px}
+h1{font:400 30px/36px "Anton","Anuphan",sans-serif;margin:0}
+header p{margin:0;color:var(--ink-2);font-size:14px;line-height:20px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+nav a{background:var(--card);color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:9999px;font-size:14px;line-height:20px;font-weight:500;border:1px solid var(--line)}
+section{background:var(--card);border-radius:16px;padding:24px;margin-bottom:16px}
+h2{font-size:20px;line-height:28px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+h2 .n{background:var(--lime);color:#0E0E0E;width:32px;height:32px;border-radius:9999px;display:grid;place-items:center;font-size:16px;flex:none}
+h3{font-size:16px;line-height:24px;margin:16px 0 4px}
+ol,ul{margin:0;padding-left:24px}
+li{margin:4px 0}
+p{margin:8px 0}
+b.k{background:var(--chip);padding:0 8px;border-radius:6px;font-weight:600;white-space:nowrap}
+.std{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.std div{background:var(--chip);border-radius:12px;padding:12px;text-align:center}
+.std b{display:block;font:400 30px/36px "Anton",sans-serif}
+.std small{color:var(--ink-2);font-size:12px;line-height:16px}
+.note{border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;line-height:20px;color:var(--ink-2);margin-top:12px}
+.ok{color:var(--green);font-weight:600}.bad{color:var(--red);font-weight:600}
+.back{display:inline-block;margin-top:8px;color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img src="icons/apple-touch-icon.png" alt="">
+  <div><h1>MOD CHECK</h1><p>คู่มือการใช้งานแอปตรวจโต๊ะ สำหรับ MOD และ AM</p></div>
+</header>
+
+<nav>
+  <a href="#install">ติดตั้งบนหน้าจอ</a>
+  <a href="#start">เริ่มใช้งาน</a>
+  <a href="#check">ตรวจโต๊ะ</a>
+  <a href="#follow">ตรวจต่อ</a>
+  <a href="#close">ปิดการขาย</a>
+  <a href="#am">หลังบ้าน AM</a>
+  <a href="#faq">ปัญหาที่พบบ่อย</a>
+</nav>
+
+<section>
+  <h2>มาตรฐานเวลา</h2>
+  <p>นับจากเวลาสั่งที่พิมพ์ในบิล</p>
+  <div class="std">
+    <div><b>5</b><small>นาที · เครื่องดื่ม</small></div>
+    <div><b>10</b><small>นาที · จานแรก</small></div>
+    <div><b>25</b><small>นาที · จานสุดท้าย</small></div>
+  </div>
+  <p>วันไหนผ่านมาตรฐาน 80% ขึ้นไปถือว่า <span class="ok">ผ่านเกณฑ์</span> ต่ำกว่านั้น <span class="bad">ต้องแก้ไข</span></p>
+</section>
+
+<section id="install">
+  <h2><span class="n">1</span>ติดตั้งไอคอนบนหน้าจอ</h2>
+  <p>ลิงก์แอป: <a href="./">kanathip-a.github.io/mod-table-check</a></p>
+  <h3>iPhone (Safari)</h3>
+  <ol>
+    <li>เปิดลิงก์ด้วย Safari</li>
+    <li>แตะปุ่ม <b class="k">แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น)</li>
+    <li>เลือก <b class="k">เพิ่มไปยังหน้าจอโฮม</b> แล้วแตะ <b class="k">เพิ่ม</b></li>
+  </ol>
+  <h3>Android (Chrome)</h3>
+  <ol>
+    <li>เปิดลิงก์ด้วย Chrome</li>
+    <li>แตะ <b class="k">⋮</b> มุมขวาบน</li>
+    <li>เลือก <b class="k">เพิ่มลงในหน้าจอหลัก</b> หรือ <b class="k">ติดตั้งแอป</b></li>
+  </ol>
+  <p>จะได้ไอคอน <b>MOD Check</b> สีดำหน้าปัดนาฬิกาเขียวมะนาว แตะแล้วเปิดเต็มจอเหมือนแอป</p>
+</section>
+
+<section id="start">
+  <h2><span class="n">2</span>เริ่มใช้งานครั้งแรก</h2>
+  <ol>
+    <li>แตะเลือก <b>สาขา</b></li>
+    <li>พิมพ์ <b>ชื่อ MOD</b> (ชื่อผู้ตรวจ)</li>
+    <li>แตะ <b class="k">เริ่มตรวจโต๊ะ</b></li>
+  </ol>
+  <p>เปลี่ยนผู้ตรวจหรือสาขาภายหลังได้ที่ <b>ผู้ตรวจและสาขา</b> บนหน้าแรก</p>
+</section>
+
+<section id="check">
+  <h2><span class="n">3</span>ตรวจโต๊ะใหม่</h2>
+  <p>แตะ <b class="k">ตรวจโต๊ะใหม่</b> ถามลูกค้าแล้วแตะตามลำดับ</p>
+  <ol>
+    <li><b>เลขโต๊ะ</b> และ <b>เวลาสั่งในบิล</b> แตะเพื่อเลือก ปรับทีละ 1 หรือ 5 นาทีได้</li>
+    <li><b>เครื่องดื่ม</b> แตะ <b class="k">ได้เครื่องดื่มแล้ว</b> หรือ <b class="k">ไม่ได้สั่ง</b></li>
+    <li><b>อาหารจานแรก</b> ค้นหาหรือพิมพ์ชื่อจาน แล้วแตะ <b class="k">จานแรกมาแล้ว</b></li>
+    <li><b>อาหารครบหรือยัง</b>
+      <ul>
+        <li>ครบแล้ว แตะ <b class="k">จานสุดท้ายมาแล้ว</b> แล้ว <b class="k">ปิดโต๊ะ</b></li>
+        <li>ยังไม่ครบ เลือก <b>ลูกค้ารออะไรอยู่</b> แล้ว <b class="k">บันทึก (ติดตามต่อ)</b></li>
+      </ul>
+    </li>
+    <li>ใส่ <b>หมายเหตุ</b> ได้ถ้ามี เช่น ลูกค้าตามอาหาร 2 ครั้ง</li>
+  </ol>
+  <p>หลังบันทึก แอปจะแสดงผล <span class="ok">ผ่านมาตรฐาน</span> หรือ <span class="bad">ไม่ผ่านมาตรฐาน</span> พร้อมนาทีของแต่ละจุด</p>
+  <div class="note">ปิดโต๊ะแล้วข้อมูลจะถูกล็อก แก้ไขไม่ได้ทุกกรณี ตรวจให้ถูกก่อนกดปิด</div>
+</section>
+
+<section id="follow">
+  <h2><span class="n">4</span>ตรวจต่อโต๊ะที่ยังรอ</h2>
+  <ol>
+    <li>หน้าแรกจะแสดงโต๊ะที่ <b>รอจานแรก</b> หรือ <b>รอจานที่เหลือ</b> พร้อมนาทีหลังสั่ง</li>
+    <li>แตะโต๊ะนั้น แล้วแตะ <b class="k">ตรวจต่อ</b></li>
+    <li>เมื่ออาหารครบ แตะ <b class="k">จานสุดท้ายมาแล้ว</b> แล้ว <b class="k">ปิดโต๊ะ</b></li>
+  </ol>
+  <p>MOD คนอื่นในสาขาเดียวกันตรวจต่อจากอีกเครื่องได้ ระบบบันทึกว่าใครเริ่มตรวจและใครปิด</p>
+  <p>กราฟแท่งบนหน้าแรก หนึ่งแท่งคือหนึ่งโต๊ะ สูงตามนาทีที่รอ <span class="ok">เขียว ผ่าน</span> · <span class="bad">แดง ไม่ผ่าน</span> · ดำ ยังรอ</p>
+</section>
+
+<section id="close">
+  <h2><span class="n">5</span>สรุปวันนี้และปิดการขาย</h2>
+  <ol>
+    <li>หน้าแรก แตะ <b class="k">สรุปวันนี้</b></li>
+    <li>ดูภาพรวม อัตราผ่าน เวลาเฉลี่ย และโต๊ะที่ไม่ผ่าน</li>
+    <li>แตะ <b class="k">ปิดการขาย</b> ถ้ายังมีโต๊ะค้างอยู่ โต๊ะเหล่านั้นจะไม่นับในผลผ่าน/ไม่ผ่าน</li>
+    <li>แอปสร้าง <b>รายงาน PDF</b> แนบในแชท LINE ส่งให้ผู้จัดการสาขาและ AM</li>
+  </ol>
+  <div class="note">ถ้าสร้าง PDF ไม่ได้ ลองอีกครั้ง หรือเลือกส่งเป็นข้อความ LINE แทน</div>
+</section>
+
+<section id="am">
+  <h2><span class="n">6</span>หลังบ้าน AM</h2>
+  <ol>
+    <li>หน้าแรก แตะ <b class="k">หลังบ้าน AM</b> แล้วใส่รหัส (สอบถามรหัสจาก AM)</li>
+    <li>เลือกช่วงเวลา <b>วันนี้ · 7 วัน · 30 วัน</b> และเลือกสาขาหรือทั้งหมด</li>
+    <li>ดู <b>เทียบสาขา</b> (เรียงจากแย่สุด), <b>ช่วงเวลาที่สั่ง</b>, <b>เมนูที่ลูกค้ารอบ่อย</b>, <b>MOD เดินตรวจกี่โต๊ะ</b>, <b>โต๊ะที่ไม่ผ่านล่าสุด</b> และรายงานปิดการขาย</li>
+    <li>เสร็จแล้วแตะไอคอนออกมุมขวาบน</li>
+  </ol>
+</section>
+
+<section id="faq">
+  <h2>ปัญหาที่พบบ่อย</h2>
+  <h3>เน็ตหลุด ข้อมูลจะหายไหม</h3>
+  <p>ไม่หาย ข้อมูลเก็บในเครื่องก่อน แล้วส่งขึ้น Google Sheet เองเมื่อกลับมาออนไลน์ ดูสถานะที่มุมขวาบน (<b>ออนไลน์ · ส่งครบ</b> คือส่งหมดแล้ว)</p>
+  <h3>กดปิดโต๊ะผิด</h3>
+  <p>แก้ในแอปไม่ได้ แจ้ง AM ให้แก้ใน Google Sheet</p>
+  <h3>ไอคอนบนหน้าจอยังเป็นแบบเก่า</h3>
+  <p>ลบไอคอนเดิมออก แล้วเพิ่มไปยังหน้าจอโฮมใหม่ตามข้อ 1</p>
+  <h3>ไม่เจอชื่อเมนู</h3>
+  <p>พิมพ์ชื่อเองในช่องค้นหาได้เลย</p>
+</section>
+
+<a class="back" href="./">← กลับไปที่แอป</a>
+</div>
+</body>
+</html>
