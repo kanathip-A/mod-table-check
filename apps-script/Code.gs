@@ -1,1 +1,147 @@
-// placeholder
+/**
+ * MOD ตรวจโต๊ะ — Google Apps Script backend
+ * รับข้อมูลจากหน้าเว็บ แล้วบันทึก/อัปเดตลงชีท "บันทึก MOD" (1 แถว = 1 การตรวจโต๊ะ)
+ *
+ * วิธีติดตั้ง (ทำครั้งเดียว):
+ * 1. เปิด Google Sheet ที่จะใช้เก็บข้อมูล > ส่วนขยาย > Apps Script
+ * 2. วางโค้ดนี้แทนของเดิม แล้วกด บันทึก
+ * 3. เลือกฟังก์ชัน setup แล้วกด เรียกใช้ (อนุญาตสิทธิ์ครั้งแรก)
+ * 4. ทำให้ใช้งานได้ > การทำให้ใช้งานได้รายการใหม่ > ประเภท: เว็บแอป
+ *    ดำเนินการในฐานะ: ฉัน · ผู้มีสิทธิ์เข้าถึง: ทุกคน
+ * 5. คัดลอกลิงก์ที่ลงท้าย /exec ไปใส่ใน config.js หรือหน้า ตั้งค่า ของแอป
+ */
+
+const SHEET = 'บันทึก MOD';
+const SUMMARY = 'สรุปรายวัน';
+const STD = { drink: 5, first: 10, last: 25 };
+
+const COLS = [
+  ['id', 'รหัส'],
+  ['date', 'วันที่'],
+  ['branch', 'สาขา'],
+  ['mod', 'MOD'],
+  ['table', 'โต๊ะ'],
+  ['orderTime', 'เวลาสั่ง (บิล)'],
+  ['drinkTime', 'เครื่องดื่มมา'],
+  ['drinkMin', 'เครื่องดื่ม (นาที)'],
+  ['drinkResult', 'เครื่องดื่ม ≤5'],
+  ['firstDish', 'จานแรก'],
+  ['firstTime', 'จานแรกมา'],
+  ['firstMin', 'จานแรก (นาที)'],
+  ['firstResult', 'จานแรก ≤10'],
+  ['completeText', 'อาหารครบ'],
+  ['pendingText', 'ลูกค้ารอ'],
+  ['checkTime', 'เวลาเช็กที่ยังไม่ครบ'],
+  ['lastTime', 'จานสุดท้ายมา'],
+  ['lastMin', 'จานสุดท้าย (นาที)'],
+  ['lastResult', 'จานสุดท้าย ≤25'],
+  ['overall', 'ผลรวม'],
+  ['note', 'หมายเหตุ'],
+  ['createdAt', 'สร้างเมื่อ'],
+  ['updatedAt', 'แก้ไขล่าสุด'],
+  ['raw', 'raw (ห้ามแก้)']
+];
+
+/** สร้างหัวตาราง รูปแบบ และชีทสรุป (รันครั้งเดียว หรือรันซ้ำได้) */
+function setup() {
+  const ss = SpreadsheetApp.getActive();
+  const sh = ss.getSheetByName(SHEET) || ss.insertSheet(SHEET, 0);
+  sh.getRange(1, 1, 1, COLS.length).setValues([COLS.map(c => c[1])])
+    .setFontWeight('bold').setBackground('#2F4FC9').setFontColor('#FFFFFF').setWrap(true).setVerticalAlignment('middle');
+  sh.setFrozenRows(1);
+  sh.setFrozenColumns(5);
+  sh.setRowHeight(1, 40);
+  sh.getRange('A:Z').setNumberFormat('@'); // เก็บเป็นข้อความ กันเวลาเพี้ยน
+  ['H', 'L', 'R'].forEach(c => sh.getRange(c + '2:' + c).setNumberFormat('0'));
+  sh.hideColumns(1);
+  sh.hideColumns(COLS.length);
+
+  // สีผ่าน/ไม่ผ่าน
+  const rng = sh.getRange(2, 1, sh.getMaxRows() - 1, COLS.length);
+  const green = SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('ผ่าน').setBackground('#DDF2E4').setFontColor('#1E7A46').setRanges([rng]).build();
+  const red = SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('ไม่ผ่าน').setBackground('#FBE1E1').setFontColor('#B42323').setRanges([rng]).build();
+  const wait = SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('รอ').setBackground('#FCEFD2').setFontColor('#8A5A00').setRanges([rng]).build();
+  sh.setConditionalFormatRules([green, red, wait]);
+
+  // ชีทสรุปรายวัน × สาขา
+  const sm = ss.getSheetByName(SUMMARY) || ss.insertSheet(SUMMARY);
+  sm.clear();
+  const q = "'" + SHEET + "'";
+  const num = c => 'ARRAYFORMULA(IF(' + q + '!' + c + '2:' + c + '="",,VALUE(' + q + '!' + c + '2:' + c + ')))';
+  sm.getRange('A1').setFormula(
+    '=QUERY({' + q + '!B2:C, ' + num('H') + ', ' + num('L') + ', ' + num('R') + ', ' +
+    'ARRAYFORMULA(IF(' + q + '!T2:T="ผ่าน",1,0)), ARRAYFORMULA(IF(' + q + '!T2:T="ไม่ผ่าน",1,0)), ARRAYFORMULA(IF(' + q + '!T2:T="รอ",1,0))},' +
+    '"select Col1, Col2, count(Col1), sum(Col6), sum(Col7), sum(Col8), avg(Col3), avg(Col4), avg(Col5) where Col1 is not null group by Col1, Col2 order by Col1 desc, Col2 ' +
+    'label Col1 \'วันที่\', Col2 \'สาขา\', count(Col1) \'โต๊ะที่ตรวจ\', sum(Col6) \'ผ่าน\', sum(Col7) \'ไม่ผ่าน\', sum(Col8) \'ยังรอ\', avg(Col3) \'เฉลี่ยเครื่องดื่ม (นาที)\', avg(Col4) \'เฉลี่ยจานแรก (นาที)\', avg(Col5) \'เฉลี่ยจานสุดท้าย (นาที)\' ' +
+    'format avg(Col3) \'0.0\', avg(Col4) \'0.0\', avg(Col5) \'0.0\'", 0)'
+  );
+  sm.getRange(1, 1, 1, 9).setFontWeight('bold').setBackground('#2F4FC9').setFontColor('#FFFFFF');
+  sm.setFrozenRows(1);
+  return 'ok';
+}
+
+function getSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(SHEET);
+  if (!sh) { setup(); sh = ss.getSheetByName(SHEET); }
+  return sh;
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+const resultText_ = (min, lim) => (min === null || min === undefined || min === '') ? '' : (Number(min) <= lim ? 'ผ่าน' : 'ไม่ผ่าน');
+
+function toRow_(r) {
+  const v = Object.assign({}, r);
+  v.drinkResult = v.noDrink ? 'ไม่ได้สั่ง' : resultText_(v.drinkMin, STD.drink);
+  v.firstResult = resultText_(v.firstMin, STD.first);
+  v.lastResult = resultText_(v.lastMin, STD.last);
+  v.completeText = v.lastTime ? 'ครบ' : 'ยังไม่ครบ';
+  v.pendingText = (v.pending || []).join(', ');
+  v.raw = JSON.stringify(r);
+  return COLS.map(([k]) => (v[k] === null || v[k] === undefined) ? '' : v[k]);
+}
+
+/** POST {action:'upsert', record:{...}} — เพิ่มแถวใหม่ หรืออัปเดตแถวเดิมตาม id */
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+    const body = JSON.parse(e.postData.contents);
+    if (body.action !== 'upsert' || !body.record || !body.record.id) return json_({ ok: false, error: 'bad request' });
+    const r = body.record;
+    const sh = getSheet_();
+    const row = toRow_(r);
+    const found = sh.getRange('A:A').createTextFinder(r.id).matchEntireCell(true).findNext();
+    if (found) sh.getRange(found.getRow(), 1, 1, row.length).setValues([row]);
+    else sh.appendRow(row);
+    return json_({ ok: true, id: r.id, updated: !!found });
+  } catch (err) {
+    return json_({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** GET ?action=list&branch=...&date=yyyy-MM-dd — รายการของสาขาในวันนั้น (ให้หลายเครื่องเห็นโต๊ะที่รอตรงกัน) */
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (p.action !== 'list') return json_({ ok: true, app: 'MOD ตรวจโต๊ะ' });
+  const sh = getSheet_();
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return json_({ ok: true, records: [] });
+  const vals = sh.getRange(2, 1, n, COLS.length).getValues();
+  // อ่านจากคอลัมน์ raw (JSON) เพราะชีทอาจแปลงวันที่เป็นชนิด Date
+  const iRaw = COLS.length - 1;
+  const out = [];
+  vals.forEach(v => {
+    if (!v[iRaw]) return;
+    try {
+      const r = JSON.parse(v[iRaw]);
+      if (r.date === p.date && r.branch === p.branch) out.push(r);
+    } catch (_) {}
+  });
+  return json_({ ok: true, records: out });
+}
