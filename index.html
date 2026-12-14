@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F5F5F3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#181818" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>MOD ตรวจโต๊ะ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<style>
+/* ===== Tokens (spacing / radius / type scale / Color System light+dark) ===== */
+:root{
+  --sp-25:2px;--sp-50:4px;--sp-75:8px;--sp-100:12px;--sp-200:16px;--sp-300:24px;--sp-400:32px;--sp-500:40px;--sp-600:48px;
+  --r-8:8px;--r-12:12px;--r-16:16px;--r-24:24px;--r-full:9999px;
+
+  --surface-page:#F5F5F3;--surface-card:#FFFFFF;--surface-subtle:#EEEEEB;--surface-selected:#E3E6F7;
+  --border:#DCDCD7;--border-strong:#B9B9B2;
+  --text-primary:#18181A;--text-secondary:#55555C;--text-tertiary:#76767D;--text-inverted:#FFFFFF;
+  --action:#2F4FC9;--action-hover:#2640A8;--action-subtle:#E3E6F7;
+  --success:#1E7A46;--success-subtle:#DDF2E4;
+  --error:#B42323;--error-subtle:#FBE1E1;
+  --warning:#8A5A00;--warning-subtle:#FCEFD2;
+  --overlay:rgba(20,20,22,.48);
+  --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --surface-page:#181818;--surface-card:#272727;--surface-subtle:#1F1F1F;--surface-selected:#2B3358;
+    --border:#313131;--border-strong:#55555A;
+    --text-primary:#F4F4F2;--text-secondary:#C4C4C0;--text-tertiary:#9A9A96;--text-inverted:#FFFFFF;
+    --action:#5873E0;--action-hover:#6E86E6;--action-subtle:#2B3358;
+    --success:#4CC07D;--success-subtle:#16321F;
+    --error:#F07070;--error-subtle:#3A1A1A;
+    --warning:#E8B54A;--warning-subtle:#352A12;
+    --overlay:rgba(0,0,0,.64);
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--surface-page);color:var(--text-primary)}
+body{font-family:"Anuphan",system-ui,sans-serif;font-size:16px;line-height:24px;-webkit-font-smoothing:antialiased;min-height:100dvh}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+.ph,.ph-bold{font-size:20px;line-height:1}
+.hidden{display:none!important}
+
+/* ===== Layout ===== */
+.app{max-width:560px;margin:0 auto;padding:0 var(--sp-200) calc(120px + env(safe-area-inset-bottom))}
+.topbar{position:sticky;top:0;z-index:20;background:var(--surface-page);padding:calc(var(--sp-100) + env(safe-area-inset-top)) 0 var(--sp-100);display:flex;align-items:center;gap:var(--sp-100)}
+.topbar h1{font-size:20px;line-height:28px;font-weight:700;margin:0;flex:1;min-width:0}
+.topbar .sub{display:block;font-size:14px;line-height:20px;font-weight:500;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:48px;height:48px;border-radius:var(--r-12);display:grid;place-items:center;background:var(--surface-card);border:1px solid var(--border)}
+.icon-btn:active{background:var(--surface-subtle)}
+.sync{display:inline-flex;align-items:center;gap:var(--sp-50);font-size:12px;line-height:16px;font-weight:600;padding:var(--sp-50) var(--sp-75);border-radius:var(--r-full);background:var(--surface-subtle);color:var(--text-secondary)}
+.sync.ok{background:var(--success-subtle);color:var(--success)}
+.sync.wait{background:var(--warning-subtle);color:var(--warning)}
+
+/* ===== Cards & typography ===== */
+.card{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--r-16);padding:var(--sp-200);box-shadow:var(--shadow)}
+.stack{display:flex;flex-direction:column;gap:var(--sp-200)}
+.section-title{font-size:18px;line-height:28px;font-weight:600;margin:var(--sp-300) 0 var(--sp-100);display:flex;align-items:center;gap:var(--sp-75)}
+.section-title .count{font-size:14px;line-height:20px;font-weight:600;color:var(--text-secondary);background:var(--surface-subtle);border-radius:var(--r-full);padding:0 var(--sp-75)}
+.step-head{display:flex;align-items:center;gap:var(--sp-100);margin-bottom:var(--sp-100)}
+.step-num{width:32px;height:32px;border-radius:var(--r-full);display:grid;place-items:center;background:var(--action-subtle);color:var(--action);font-weight:700;font-size:16px;flex:none}
+.step-num.done{background:var(--success);color:#fff}
+.step-head h2{font-size:18px;line-height:28px;font-weight:600;margin:0;flex:1}
+.step-head .std{font-size:12px;line-height:16px;font-weight:600;color:var(--text-secondary);background:var(--surface-subtle);padding:var(--sp-25) var(--sp-75);border-radius:var(--r-full);white-space:nowrap}
+.muted{color:var(--text-secondary);font-size:14px;line-height:20px}
+.empty{text-align:center;padding:var(--sp-300) var(--sp-200);color:var(--text-secondary);font-size:14px;line-height:20px}
+.empty .ph{font-size:36px;display:block;margin:0 auto var(--sp-75);color:var(--text-tertiary)}
+
+/* ===== Buttons ===== */
+.btn{min-height:56px;border-radius:var(--r-12);padding:var(--sp-75) var(--sp-200);display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-75);font-size:18px;line-height:28px;font-weight:600;width:100%;transition:background-color .3s cubic-bezier(.22,1,.36,1),transform .1s}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible,.chip:focus-visible,.icon-btn:focus-visible,.choice:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.btn-primary{background:var(--action);color:var(--text-inverted)}
+.btn-primary:hover{background:var(--action-hover)}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed}
+.btn-secondary{background:var(--surface-card);border:1px solid var(--border-strong)}
+.btn-success{background:var(--success);color:#fff}
+.btn-xl{min-height:64px;font-size:20px;line-height:28px;border-radius:var(--r-16)}
+.btn-sm{min-height:44px;font-size:16px;line-height:24px;padding:var(--sp-50) var(--sp-100);width:auto}
+.row{display:flex;gap:var(--sp-75)}
+.row>*{flex:1}
+
+.choice{min-height:72px;border-radius:var(--r-16);border:2px solid var(--border);background:var(--surface-card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-25);font-size:18px;line-height:28px;font-weight:600}
+.choice .ph-bold{font-size:24px}
+.choice.yes[aria-pressed=true]{border-color:var(--success);background:var(--success-subtle);color:var(--success)}
+.choice.no[aria-pressed=true]{border-color:var(--error);background:var(--error-subtle);color:var(--error)}
+.choice.neutral[aria-pressed=true]{border-color:var(--action);background:var(--action-subtle);color:var(--action)}
+
+.chip{min-height:44px;padding:var(--sp-75) var(--sp-100);border-radius:var(--r-full);border:1px solid var(--border-strong);background:var(--surface-card);font-size:16px;line-height:24px;font-weight:500;display:inline-flex;align-items:center;gap:var(--sp-50);white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--action);border-color:var(--action);color:var(--text-inverted)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--sp-75)}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--sp-200));padding:0 var(--sp-200)}
+.chips.scroll::-webkit-scrollbar{display:none}
+
+/* ===== Inputs ===== */
+.input{width:100%;min-height:56px;border-radius:var(--r-12);border:1px solid var(--border-strong);background:var(--surface-card);padding:var(--sp-100) var(--sp-200);font-size:18px;line-height:28px}
+.input:focus{outline:2px solid var(--action);outline-offset:0;border-color:var(--action)}
+.input-table{text-transform:uppercase;font-size:36px;line-height:40px;font-weight:700;text-align:center;min-height:72px;letter-spacing:.02em}
+label.lbl{display:block;font-size:14px;line-height:20px;font-weight:600;color:var(--text-secondary);margin-bottom:var(--sp-50)}
+
+/* Big time display */
+.time-big{position:relative;display:flex;align-items:center;justify-content:center;gap:var(--sp-75);min-height:80px;border-radius:var(--r-16);border:2px solid var(--action);background:var(--action-subtle);color:var(--action)}
+.time-big .t{font-size:48px;line-height:48px;font-weight:700;font-variant-numeric:tabular-nums}
+.time-big .ph{font-size:24px}
+.time-big input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;font-size:16px}
+.nudge{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-75);margin-top:var(--sp-75)}
+.nudge button{min-height:48px;border-radius:var(--r-12);background:var(--surface-subtle);border:1px solid var(--border);font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}
+.nudge button:active{background:var(--surface-selected)}
+
+/* Stamp result */
+.stamp{display:flex;align-items:center;gap:var(--sp-100);padding:var(--sp-100);border-radius:var(--r-12);border:1px solid var(--border);background:var(--surface-subtle)}
+.stamp .when{position:relative;display:flex;align-items:center;gap:var(--sp-50);font-size:24px;line-height:32px;font-weight:700;font-variant-numeric:tabular-nums;padding:var(--sp-50) var(--sp-75);border-radius:var(--r-8);border:1px dashed var(--border-strong);background:var(--surface-card)}
+.stamp .when .ph{font-size:16px;color:var(--text-tertiary)}
+.stamp .when input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;font-size:16px}
+.stamp .what{flex:1;min-width:0;font-size:14px;line-height:20px;color:var(--text-secondary)}
+.stamp .what .meta{display:flex;align-items:center;gap:var(--sp-50);flex-wrap:wrap;margin-top:var(--sp-25)}
+.stamp .what b{display:block;color:var(--text-primary);font-size:16px;line-height:24px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp .x{width:44px;height:44px;border-radius:var(--r-8);display:grid;place-items:center;color:var(--text-tertiary)}
+
+.badge{display:inline-flex;align-items:center;gap:var(--sp-25);font-size:14px;line-height:20px;font-weight:700;padding:var(--sp-25) var(--sp-75);border-radius:var(--r-full);white-space:nowrap;font-variant-numeric:tabular-nums}
+.badge.pass{background:var(--success-subtle);color:var(--success)}
+.badge.fail{background:var(--error-subtle);color:var(--error)}
+.badge.wait{background:var(--warning-subtle);color:var(--warning)}
+.badge.none{background:var(--surface-subtle);color:var(--text-secondary)}
+
+/* Menu search */
+.search{position:relative}
+.search .ph{position:absolute;left:var(--sp-200);top:18px;color:var(--text-tertiary)}
+.search .input{padding-left:48px}
+.results{margin-top:var(--sp-75);border:1px solid var(--border);border-radius:var(--r-12);overflow:hidden;background:var(--surface-card)}
+.results button{display:flex;align-items:center;gap:var(--sp-75);width:100%;min-height:52px;padding:var(--sp-75) var(--sp-200);text-align:left;font-size:16px;line-height:24px;font-weight:500}
+.results button+button{border-top:1px solid var(--border)}
+.results button:active{background:var(--surface-subtle)}
+.results .free{color:var(--action);font-weight:600}
+.picked{display:flex;flex-wrap:wrap;gap:var(--sp-75);margin-top:var(--sp-100)}
+.picked .chip{background:var(--warning-subtle);border-color:transparent;color:var(--warning);font-weight:600}
+
+/* Table list */
+.tlist{display:flex;flex-direction:column;gap:var(--sp-75)}
+.titem{display:flex;align-items:center;gap:var(--sp-100);padding:var(--sp-100) var(--sp-200);min-height:72px;background:var(--surface-card);border:1px solid var(--border);border-radius:var(--r-16);width:100%;text-align:left}
+.titem:active{background:var(--surface-subtle)}
+.tno{width:52px;height:52px;flex:none;border-radius:var(--r-12);display:grid;place-items:center;background:var(--surface-subtle);font-size:20px;line-height:28px;font-weight:700}
+.titem.late .tno{background:var(--error-subtle);color:var(--error)}
+.titem .info{flex:1;min-width:0}
+.titem .info b{display:block;font-size:16px;line-height:24px;font-weight:600}
+.titem .info span{display:block;font-size:14px;line-height:20px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.titem .badges{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-50)}
+
+/* Sticky action bar */
+.actionbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface-page);border-top:1px solid var(--border);padding:var(--sp-100) var(--sp-200) calc(var(--sp-100) + env(safe-area-inset-bottom))}
+.actionbar .in{max-width:528px;margin:0 auto;display:flex;gap:var(--sp-75)}
+.summary{display:flex;gap:var(--sp-75);flex-wrap:wrap;margin-bottom:var(--sp-75)}
+
+/* Sheet (settings) */
+.sheet-bg{position:fixed;inset:0;background:var(--overlay);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface-card);width:100%;max-width:560px;border-radius:var(--r-24) var(--r-24) 0 0;padding:var(--sp-300) var(--sp-200) calc(var(--sp-300) + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
+.sheet h2{font-size:24px;line-height:32px;font-weight:700;margin:0 0 var(--sp-200)}
+
+/* Toast */
+.toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);opacity:0;z-index:60;background:var(--text-primary);color:var(--surface-page);padding:var(--sp-100) var(--sp-200);border-radius:var(--r-12);font-weight:600;transition:opacity .3s cubic-bezier(.22,1,.36,1),transform .3s cubic-bezier(.22,1,.36,1);pointer-events:none;max-width:calc(100% - 32px);text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.fade-in{animation:fi .3s cubic-bezier(.22,1,.36,1)}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="menu.js"></script>
+<script src="config.js"></script>
+<script>
+"use strict";
+/* ================= Constants ================= */
+const STD = { drink: 5, first: 10, last: 25 }; // นาที นับจากเวลาสั่ง
+const LS = { settings: "mod_settings", recs: "mod_records", queue: "mod_queue" };
+const MENU = (window.MENU || []).map(([n, d]) => ({ n, d: !!d, k: n.toLowerCase() }));
+
+/* ================= State ================= */
+let settings = load(LS.settings, { branch: "", mod: "", url: (window.MOD_CONFIG && window.MOD_CONFIG.scriptUrl) || "" });
+if (!settings.url && window.MOD_CONFIG && window.MOD_CONFIG.scriptUrl) settings.url = window.MOD_CONFIG.scriptUrl;
+let records = load(LS.recs, []);          // บันทึกในเครื่อง (ตัดเก่ากว่า 3 วันออก)
+let queue = load(LS.queue, []);           // รอส่งขึ้น Google Sheet
+let view = { name: "home" };
+let draft = null;
+let tick = null;
+
+/* ================= Utils ================= */
+function load(k, def) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? def; } catch { return def; } }
+function save(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+const pad = n => String(n).padStart(2, "0");
+function nowHM() { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function todayStr(d = new Date()) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function toMin(hm) { if (!hm) return null; const [h, m] = hm.split(":").map(Number); return h * 60 + m; }
+function fromMin(x) { x = ((x % 1440) + 1440) % 1440; return pad(Math.floor(x / 60)) + ":" + pad(x % 60); }
+function shift(hm, d) { return fromMin(toMin(hm) + d); }
+/** นาทีจาก a ถึง b (ข้ามเที่ยงคืนได้) */
+function diff(a, b) { if (!a || !b) return null; let d = toMin(b) - toMin(a); if (d < -720) d += 1440; return d; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
+const $ = s => document.querySelector(s);
+function vibrate() { if (navigator.vibrate) navigator.vibrate(15); }
+
+function badge(min, limit, label) {
+  if (min == null) return `<span class="badge none">${label} –</span>`;
+  const ok = min <= limit;
+  return `<span class="badge ${ok ? "pass" : "fail"}"><i class="ph-bold ${ok ? "ph-check" : "ph-x"}" aria-hidden="true"></i>${label} ${min} น.</span>`;
+}
+
+/** คำนวณนาทีและผลผ่าน/ไม่ผ่าน */
+function compute(r) {
+  r.drinkMin = r.drinkTime ? diff(r.orderTime, r.drinkTime) : null;
+  r.firstMin = r.firstTime ? diff(r.orderTime, r.firstTime) : null;
+  r.lastMin = r.lastTime ? diff(r.orderTime, r.lastTime) : null;
+  r.drinkPass = r.drinkMin == null ? null : r.drinkMin <= STD.drink;
+  r.firstPass = r.firstMin == null ? null : r.firstMin <= STD.first;
+  r.lastPass = r.lastMin == null ? null : r.lastMin <= STD.last;
+  r.status = r.lastTime ? "ครบ" : "รออาหาร";
+  const checks = [r.drinkPass, r.firstPass, r.lastPass].filter(v => v != null);
+  r.overall = r.status !== "ครบ" ? "รอ" : (checks.every(Boolean) ? "ผ่าน" : "ไม่ผ่าน");
+  return r;
+}
+
+/* ================= Sync with Google Sheet ================= */
+function setSync() {
+  const el = $("#sync"); if (!el) return;
+  if (!settings.url) { el.className = "sync wait"; el.innerHTML = `<i class="ph-bold ph-warning" aria-hidden="true"></i>ยังไม่ตั้งค่า Sheet`; return; }
+  if (queue.length) { el.className = "sync wait"; el.innerHTML = `<i class="ph-bold ph-cloud-arrow-up" aria-hidden="true"></i>รอส่ง ${queue.length}`; return; }
+  el.className = "sync ok"; el.innerHTML = `<i class="ph-bold ph-cloud-check" aria-hidden="true"></i>ส่งครบแล้ว`;
+}
+function enqueue(r) {
+  queue = queue.filter(q => q.id !== r.id); queue.push(r); save(LS.queue, queue); setSync(); flush();
+}
+let flushing = false;
+async function flush() {
+  if (flushing || !queue.length || !settings.url || !navigator.onLine) return;
+  flushing = true;
+  try {
+    while (queue.length) {
+      const r = queue[0];
+      const res = await fetch(settings.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "upsert", record: r }) });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || "save failed");
+      queue.shift(); save(LS.queue, queue); setSync();
+    }
+  } catch (e) { console.warn("sync failed", e); setSync(); }
+  flushing = false;
+}
+/** ดึงโต๊ะที่ยังรออาหารของสาขานี้จาก Sheet (ให้หลายเครื่องเห็นตรงกัน) */
+async function pullOpen() {
+  if (!settings.url || !settings.branch || !navigator.onLine) return;
+  try {
+    const u = settings.url + "?action=list&branch=" + encodeURIComponent(settings.branch) + "&date=" + todayStr();
+    const j = await (await fetch(u)).json();
+    if (!j.ok) return;
+    let changed = false;
+    for (const r of j.records) {
+      if (queue.some(q => q.id === r.id)) continue; // ของในเครื่องใหม่กว่า
+      const i = records.findIndex(x => x.id === r.id);
+      if (i < 0) { records.push(r); changed = true; }
+      else if ((r.updatedAt || "") > (records[i].updatedAt || "")) { records[i] = r; changed = true; }
+    }
+    if (changed) { save(LS.recs, records); if (view.name === "home") render(); }
+  } catch (e) { console.warn("pull failed", e); }
+}
+window.addEventListener("online", () => { flush(); pullOpen(); });
+
+function persist(r) {
+  r.updatedAt = new Date().toISOString();
+  compute(r);
+  const i = records.findIndex(x => x.id === r.id);
+  if (i >= 0) records[i] = r; else records.push(r);
+  const cutoff = todayStr(new Date(Date.now() - 3 * 864e5));
+  records = records.filter(x => x.date >= cutoff);
+  save(LS.recs, records);
+  enqueue(JSON.parse(JSON.stringify(r)));
+}
+
+/* ================= Views ================= */
+function render() {
+  clearInterval(tick);
+  if (!settings.branch || !settings.mod) { renderSettings(true); return; }
+  if (view.name === "home") renderHome();
+  else if (view.name === "check") renderCheck();
+  setSync();
+}
+
+function topbar(title, sub, left, right) {
+  return `<header class="topbar">${left || ""}<h1>${title}<span class="sub">${sub}</span></h1>${right || ""}</header>`;
+}
+
+/* ---------- Home ---------- */
+function renderHome() {
+  const today = todayStr();
+  const mine = records.filter(r => r.date === today && r.branch === settings.branch);
+  const open = mine.filter(r => !r.lastTime).sort((a, b) => toMin(a.orderTime) - toMin(b.orderTime));
+  const done = mine.filter(r => r.lastTime).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  const passN = done.filter(r => r.overall === "ผ่าน").length;
+
+  $("#app").innerHTML = `
+  ${topbar("MOD ตรวจโต๊ะ", esc(settings.branch) + " · " + esc(settings.mod),
+    "", `<span class="sync" id="sync"></span><button class="icon-btn" id="btnSettings" aria-label="ตั้งค่า"><i class="ph ph-gear-six" aria-hidden="true"></i></button>`)}
+
+  <button class="btn btn-primary btn-xl" id="btnNew" style="margin-top:var(--sp-75)"><i class="ph-bold ph-plus" aria-hidden="true"></i>ตรวจโต๊ะใหม่</button>
+
+  <div class="section-title">รออาหารครบ <span class="count">${open.length}</span></div>
+  <div class="tlist" id="openList">
+    ${open.length ? open.map(itemHTML).join("") : `<div class="card empty"><i class="ph ph-check-circle" aria-hidden="true"></i>ไม่มีโต๊ะที่รออาหาร</div>`}
+  </div>
+
+  <div class="section-title">ตรวจแล้ววันนี้ <span class="count">${done.length}</span>
+    ${done.length ? `<span class="badge ${passN === done.length ? "pass" : "fail"}" style="margin-left:auto">ผ่านมาตรฐาน ${passN}/${done.length}</span>` : ""}</div>
+  <div class="tlist">
+    ${done.length ? done.map(itemHTML).join("") : `<div class="card empty"><i class="ph ph-clipboard-text" aria-hidden="true"></i>ยังไม่มีการตรวจวันนี้</div>`}
+  </div>
+  <p class="muted" style="text-align:center;margin-top:var(--sp-300)">มาตรฐาน · <span style="white-space:nowrap">เครื่องดื่ม ${STD.drink} น.</span> · <span style="white-space:nowrap">จานแรก ${STD.first} น.</span> · <span style="white-space:nowrap">จานสุดท้าย ${STD.last} น.</span></p>`;
+
+  $("#btnNew").onclick = () => { newDraft(); view = { name: "check" }; render(); window.scrollTo(0, 0); };
+  $("#btnSettings").onclick = () => renderSettings(false);
+  document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
+    const r = records.find(x => x.id === b.dataset.open);
+    draft = JSON.parse(JSON.stringify(r)); draft._existing = true;
+    view = { name: "check" }; render(); window.scrollTo(0, 0);
+  });
+  // อัปเดตเวลารอของโต๊ะที่ค้างทุก 30 วิ
+  tick = setInterval(() => { if (view.name === "home") { const y = window.scrollY; renderHome(); setSync(); window.scrollTo(0, y); } }, 30000);
+}
+
+function itemHTML(r) {
+  const waiting = !r.lastTime;
+  const elapsed = waiting ? diff(r.orderTime, nowHM()) : r.lastMin;
+  const late = waiting ? elapsed > STD.last : r.overall === "ไม่ผ่าน";
+  const sub = waiting
+    ? (r.pending && r.pending.length ? "รอ: " + r.pending.join(", ") : (r.firstTime ? "รอจานที่เหลือ" : "รอจานแรก"))
+    : (r.firstDish ? "จานแรก: " + r.firstDish : "ครบแล้ว");
+  const right = waiting
+    ? `<span class="badge ${late ? "fail" : "wait"}"><i class="ph-bold ph-timer" aria-hidden="true"></i>รอ ${elapsed} น.</span>`
+    : `<span class="badge ${r.overall === "ผ่าน" ? "pass" : "fail"}">${r.overall}</span><span class="muted">ครบ ${r.lastMin} น.</span>`;
+  return `<button class="titem ${late ? "late" : ""}" data-open="${r.id}">
+    <span class="tno">${esc(r.table)}</span>
+    <span class="info"><b>สั่ง ${r.orderTime}${r.firstMin != null ? ` · แรก ${r.firstMin} น.` : ""}</b><span>${esc(sub)}</span></span>
+    <span class="badges">${right}</span></button>`;
+}
+
+/* ---------- Check form ---------- */
+function newDraft() {
+  draft = {
+    id: uid(), date: todayStr(), branch: settings.branch, mod: settings.mod,
+    table: "", orderTime: shift(nowHM(), -10),
+    drinkTime: "", noDrink: false,
+    firstDish: "", firstTime: "",
+    complete: null, pending: [], checkTime: "",
+    lastTime: "", note: "", createdAt: new Date().toISOString()
+  };
+}
+
+function stampHTML(key, label) {
+  const t = draft[key];
+  const m = diff(draft.orderTime, t);
+  const lim = key === "drinkTime" ? STD.drink : key === "firstTime" ? STD.first : STD.last;
+  return `<div class="stamp fade-in">
+    <label class="when"><i class="ph ph-pencil-simple" aria-hidden="true"></i>${t}<input type="time" data-time="${key}" value="${t}" aria-label="แก้เวลา${label}"></label>
+    <div class="what"><b>${label}</b><span class="meta">หลังสั่ง ${badge(m, lim, "")}</span></div>
+    <button class="x" data-clear="${key}" aria-label="ล้างเวลา${label}"><i class="ph ph-x" aria-hidden="true"></i></button>
+  </div>`;
+}
+
+function renderCheck() {
+  const d = draft;
+  compute(d);
+  const existing = !!d._existing;
+  const step1 = !!d.table && !!d.orderTime;
+  const step2 = !!d.drinkTime || d.noDrink;
+  const step3 = !!d.firstTime;
+  const step4 = d.complete === true ? !!d.lastTime : d.complete === false ? d.pending.length > 0 : false;
+
+  $("#app").innerHTML = `
+  ${topbar(existing ? "โต๊ะ " + esc(d.table) : "ตรวจโต๊ะใหม่", existing ? "สั่ง " + d.orderTime + " · " + (d.lastTime ? "ครบแล้ว" : "รออาหาร") : "ถามลูกค้า แล้วกดตามลำดับ",
+    `<button class="icon-btn" id="btnBack" aria-label="กลับ"><i class="ph ph-arrow-left" aria-hidden="true"></i></button>`, `<span class="sync" id="sync"></span>`)}
+
+  <div class="stack">
+  <!-- 1 โต๊ะ + เวลาสั่ง -->
+  <section class="card">
+    <div class="step-head"><span class="step-num ${step1 ? "done" : ""}">${step1 ? '<i class="ph-bold ph-check"></i>' : 1}</span><h2>โต๊ะ และเวลาสั่ง (ดูบิล)</h2></div>
+    <label class="lbl" for="inTable">เลขโต๊ะ</label>
+    <input class="input input-table" id="inTable" inputmode="text" autocomplete="off" placeholder="เช่น A5" value="${esc(d.table)}">
+    <label class="lbl" style="margin-top:var(--sp-200)">เวลาสั่งในบิล (แตะเพื่อเลือกเวลา)</label>
+    <label class="time-big"><i class="ph ph-receipt" aria-hidden="true"></i><span class="t">${d.orderTime}</span>
+      <input type="time" data-time="orderTime" value="${d.orderTime}" aria-label="เลือกเวลาสั่ง"></label>
+    <div class="nudge">
+      <button data-nudge="-5">−5</button><button data-nudge="-1">−1</button><button data-nudge="1">+1</button><button data-nudge="5">+5</button>
+    </div>
+  </section>
+
+  <!-- 2 เครื่องดื่ม -->
+  <section class="card">
+    <div class="step-head"><span class="step-num ${step2 ? "done" : ""}">${step2 ? '<i class="ph-bold ph-check"></i>' : 2}</span><h2>เครื่องดื่ม</h2><span class="std">≤ ${STD.drink} นาที</span></div>
+    ${d.drinkTime ? stampHTML("drinkTime", "ได้เครื่องดื่ม") : `
+    <div class="row">
+      <button class="btn btn-primary" data-stamp="drinkTime"><i class="ph-bold ph-coffee" aria-hidden="true"></i>ได้แล้ว</button>
+      <button class="btn btn-secondary" id="btnNoDrink" aria-pressed="${d.noDrink}" style="${d.noDrink ? "border-color:var(--action);color:var(--action);background:var(--action-subtle)" : ""}">ไม่ได้สั่ง</button>
+    </div>`}
+  </section>
+
+  <!-- 3 จานแรก -->
+  <section class="card">
+    <div class="step-head"><span class="step-num ${step3 ? "done" : ""}">${step3 ? '<i class="ph-bold ph-check"></i>' : 3}</span><h2>อาหารจานแรก</h2><span class="std">≤ ${STD.first} นาที</span></div>
+    ${d.firstDish ? `<div class="chips" style="margin-bottom:var(--sp-100)"><span class="chip" aria-pressed="true"><i class="ph-bold ph-bowl-food" aria-hidden="true"></i>${esc(d.firstDish)}</span><button class="chip" id="btnFirstChange">เปลี่ยน</button></div>`
+      : searchHTML("first", "ค้นหาหรือพิมพ์ชื่อจานแรก")}
+    ${d.firstTime ? stampHTML("firstTime", "จานแรกมา") :
+      `<button class="btn btn-primary" data-stamp="firstTime" style="margin-top:var(--sp-75)"><i class="ph-bold ph-clock" aria-hidden="true"></i>จานแรกได้แล้ว · บันทึกเวลา</button>`}
+  </section>
+
+  <!-- 4 ครบไหม -->
+  <section class="card">
+    <div class="step-head"><span class="step-num ${step4 ? "done" : ""}">${step4 ? '<i class="ph-bold ph-check"></i>' : 4}</span><h2>อาหารครบหรือยัง</h2><span class="std">≤ ${STD.last} นาที</span></div>
+    <div class="row">
+      <button class="choice yes" data-complete="1" aria-pressed="${d.complete === true}"><i class="ph-bold ph-check-circle" aria-hidden="true"></i>ครบแล้ว</button>
+      <button class="choice no" data-complete="0" aria-pressed="${d.complete === false}"><i class="ph-bold ph-hourglass-medium" aria-hidden="true"></i>ยังไม่ครบ</button>
+    </div>
+    ${d.complete === true && d.lastTime ? `<div style="margin-top:var(--sp-100)">${stampHTML("lastTime", "จานสุดท้ายมา")}</div>` : ""}
+    ${d.complete === false ? `
+      <div class="fade-in" style="margin-top:var(--sp-200)">
+        <label class="lbl">ลูกค้ารออะไรอยู่</label>
+        ${searchHTML("pending", "ค้นหาหรือพิมพ์เมนูที่รอ")}
+        <div class="picked">${d.pending.map((p, i) => `<button class="chip" data-unpend="${i}" aria-label="ลบ ${esc(p)}">${esc(p)}<i class="ph-bold ph-x" aria-hidden="true"></i></button>`).join("")}</div>
+        ${d.checkTime ? `<p class="muted" style="margin:var(--sp-100) 0 0">เช็กล่าสุด ${d.checkTime} · ผ่านไป ${diff(d.orderTime, d.checkTime)} นาทีหลังสั่ง</p>` : ""}
+        ${existing ? `<button class="btn btn-success btn-xl" data-stamp="lastTime" style="margin-top:var(--sp-200)"><i class="ph-bold ph-flag-checkered" aria-hidden="true"></i>จานสุดท้ายมาแล้ว</button>` : ""}
+      </div>` : ""}
+  </section>
+
+  <section class="card">
+    <label class="lbl" for="inNote">หมายเหตุ (ถ้ามี)</label>
+    <input class="input" id="inNote" placeholder="เช่น ลูกค้าตามอาหาร 2 ครั้ง" value="${esc(d.note)}">
+  </section>
+  </div>
+
+  <div class="actionbar"><div class="in" style="flex-direction:column">
+    <div class="summary">${badge(d.drinkMin, STD.drink, "ดื่ม")}${badge(d.firstMin, STD.first, "แรก")}${d.lastTime ? badge(d.lastMin, STD.last, "ครบ") : `<span class="badge wait">ยังไม่ครบ</span>`}</div>
+    <button class="btn btn-primary btn-xl" id="btnSave" ${step1 ? "" : "disabled"}><i class="ph-bold ph-floppy-disk" aria-hidden="true"></i>${d.lastTime ? "บันทึก" : "บันทึก (ติดตามต่อ)"}</button>
+  </div></div>`;
+
+  bindCheck();
+}
+
+function searchHTML(key, ph) {
+  return `<div class="search"><i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+    <input class="input" data-search="${key}" placeholder="${ph}" autocomplete="off" enterkeyhint="done"></div>
+    <div class="results hidden" data-results="${key}"></div>`;
+}
+
+function bindCheck() {
+  const d = draft;
+  $("#btnBack").onclick = () => { if (!d._existing && (d.table || d.firstTime) && !confirm("ยังไม่ได้บันทึก ออกจากหน้านี้?")) return; view = { name: "home" }; render(); };
+  $("#inTable").oninput = e => { d.table = e.target.value.trim().toUpperCase(); $("#btnSave").disabled = !d.table; };
+  $("#inTable").onchange = () => rerender();
+  $("#inNote").oninput = e => { d.note = e.target.value; };
+
+  document.querySelectorAll("[data-time]").forEach(inp => inp.onchange = e => {
+    if (!e.target.value) return; d[e.target.dataset.time] = e.target.value; rerender();
+  });
+  document.querySelectorAll("[data-nudge]").forEach(b => b.onclick = () => { d.orderTime = shift(d.orderTime, +b.dataset.nudge); vibrate(); rerender(); });
+  document.querySelectorAll("[data-stamp]").forEach(b => b.onclick = () => {
+    const k = b.dataset.stamp; d[k] = nowHM(); vibrate();
+    if (k === "drinkTime") d.noDrink = false;
+    if (k === "lastTime") { d.complete = true; d.pending = []; }
+    rerender(); toast("บันทึกเวลา " + d[k]);
+  });
+  document.querySelectorAll("[data-clear]").forEach(b => b.onclick = () => {
+    const k = b.dataset.clear; d[k] = "";
+    if (k === "lastTime" && d.complete === true) d.complete = null;
+    rerender();
+  });
+  const nd = $("#btnNoDrink"); if (nd) nd.onclick = () => { d.noDrink = !d.noDrink; rerender(); };
+  const fc = $("#btnFirstChange"); if (fc) fc.onclick = () => { d.firstDish = ""; rerender(); setTimeout(() => $('[data-search="first"]')?.focus(), 50); };
+
+  document.querySelectorAll("[data-complete]").forEach(b => b.onclick = () => {
+    vibrate();
+    if (b.dataset.complete === "1") {
+      d.complete = true; d.pending = [];
+      if (!d.lastTime) d.lastTime = nowHM();
+      if (!d.firstTime) d.firstTime = d.lastTime; // ครบแล้วแต่ไม่ได้กดจานแรก
+      toast("อาหารครบ · บันทึกเวลา " + d.lastTime);
+    } else {
+      d.complete = false; d.lastTime = ""; d.checkTime = nowHM();
+    }
+    rerender();
+  });
+  document.querySelectorAll("[data-unpend]").forEach(b => b.onclick = () => { d.pending.splice(+b.dataset.unpend, 1); rerender(); });
+
+  document.querySelectorAll("[data-search]").forEach(inp => {
+    const key = inp.dataset.search;
+    const box = document.querySelector(`[data-results="${key}"]`);
+    const pick = name => {
+      name = name.trim(); if (!name) return;
+      if (key === "first") { d.firstDish = name; }
+      else if (!d.pending.includes(name)) { d.pending.push(name); d.checkTime = nowHM(); }
+      vibrate(); rerender();
+      if (key === "pending") setTimeout(() => $('[data-search="pending"]')?.focus(), 30);
+    };
+    inp.oninput = () => {
+      const q = inp.value.trim().toLowerCase();
+      if (!q) { box.classList.add("hidden"); return; }
+      const words = q.split(/\s+/);
+      // ชื่อที่ขึ้นต้นด้วยคำค้นและสั้นกว่า ขึ้นก่อน
+      const hits = MENU.filter(m => words.every(w => m.k.includes(w)) && (key === "pending" || !m.d))
+        .sort((a, b) => (b.k.startsWith(words[0]) - a.k.startsWith(words[0])) || (a.k.length - b.k.length))
+        .slice(0, 7);
+      box.innerHTML = hits.map(m => `<button data-pick="${esc(m.n)}"><i class="ph ${m.d ? "ph-coffee" : "ph-bowl-food"}" aria-hidden="true"></i>${esc(m.n)}</button>`).join("")
+        + `<button class="free" data-pick="${esc(inp.value.trim())}"><i class="ph-bold ph-plus" aria-hidden="true"></i>ใช้ “${esc(inp.value.trim())}”</button>`;
+      box.classList.remove("hidden");
+      box.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => pick(b.dataset.pick));
+    };
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const first = box.querySelector("[data-pick]"); pick(first ? first.dataset.pick : inp.value); } };
+  });
+
+  $("#btnSave").onclick = () => {
+    if (!d.table) { toast("ใส่เลขโต๊ะก่อน"); $("#inTable").focus(); return; }
+    if (d.complete === false && !d.pending.length) { toast("เลือกรายการที่ลูกค้ารอ"); $('[data-search="pending"]')?.focus(); return; }
+    const r = Object.assign({}, d); delete r._existing;
+    r.pendingText = (r.pending || []).join(", ");
+    persist(r);
+    toast(r.lastTime ? `โต๊ะ ${r.table} บันทึกแล้ว · ${r.overall}` : `โต๊ะ ${r.table} บันทึกแล้ว · ติดตามต่อ`);
+    view = { name: "home" }; render(); window.scrollTo(0, 0);
+  };
+}
+function rerender() { const y = window.scrollY; renderCheck(); setSync(); window.scrollTo(0, y); }
+
+/* ---------- Settings ---------- */
+function renderSettings(first) {
+  document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
+  const bg = document.createElement("div");
+  bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet fade-in" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+    <h2 id="stTitle">${first ? "เริ่มใช้งาน" : "ตั้งค่า"}</h2>
+    <div class="stack">
+      <div><label class="lbl" for="stBranch">สาขา</label><input class="input" id="stBranch" value="${esc(settings.branch)}" placeholder="เช่น เซ็นทรัลพระราม 9"></div>
+      <div><label class="lbl" for="stMod">ชื่อ MOD</label><input class="input" id="stMod" value="${esc(settings.mod)}" placeholder="ชื่อผู้ตรวจ"></div>
+      <div><label class="lbl" for="stUrl">ลิงก์ Google Apps Script (Web app)</label><input class="input" id="stUrl" value="${esc(settings.url)}" placeholder="https://script.google.com/macros/s/.../exec" inputmode="url" style="font-size:16px"></div>
+      <button class="btn btn-primary btn-xl" id="stSave">บันทึก</button>
+      ${first ? "" : `<button class="btn btn-secondary" id="stClose">ปิด</button>`}
+    </div></div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.querySelector("#stSave").onclick = () => {
+    const b = bg.querySelector("#stBranch").value.trim(), m = bg.querySelector("#stMod").value.trim();
+    if (!b || !m) { toast("กรอกสาขาและชื่อ MOD"); return; }
+    settings = { branch: b, mod: m, url: bg.querySelector("#stUrl").value.trim() };
+    save(LS.settings, settings); close(); view = { name: "home" }; render(); flush(); pullOpen();
+  };
+  const c = bg.querySelector("#stClose"); if (c) { c.onclick = close; bg.onclick = e => { if (e.target === bg) close(); }; }
+}
+
+/* ================= Boot ================= */
+render();
+flush();
+pullOpen();
+setInterval(() => { flush(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { flush(); pullOpen(); if (view.name === "home") render(); } });
+</script>
+</body>
+</html>
