@@ -14,6 +14,15 @@
 const SHEET = 'บันทึก MOD';
 const SUMMARY = 'สรุปรายวัน';
 const STD = { drink: 5, first: 10, last: 25 };
+const ADMIN_PIN = '0000';           // รหัสเข้าหลังบ้าน AM
+const CLOSE_SHEET = 'ปิดการขาย';
+const CLOSE_COLS = [
+  ['date', 'วันที่'], ['branch', 'สาขา'], ['mod', 'MOD'], ['closedAt', 'เวลาปิด'],
+  ['total', 'โต๊ะที่ตรวจ'], ['done', 'ปิดโต๊ะแล้ว'], ['open', 'ยังรอ'], ['pass', 'ผ่าน'], ['fail', 'ไม่ผ่าน'],
+  ['passPct', '% ผ่าน'], ['drinkPct', 'เครื่องดื่มผ่าน %'], ['firstPct', 'จานแรกผ่าน %'], ['lastPct', 'จานสุดท้ายผ่าน %'],
+  ['drinkAvg', 'เฉลี่ยเครื่องดื่ม'], ['firstAvg', 'เฉลี่ยจานแรก'], ['lastAvg', 'เฉลี่ยจานสุดท้าย'],
+  ['issues', 'ปัญหาที่พบ'], ['raw', 'raw (ห้ามแก้)']
+];
 
 const COLS = [
   ['id', 'รหัส'],
@@ -77,6 +86,7 @@ function setup() {
   );
   sm.getRange(1, 1, 1, 9).setFontWeight('bold').setBackground('#2F4FC9').setFontColor('#FFFFFF');
   sm.setFrozenRows(1);
+  closeSheet_();
   return 'ok';
 }
 
@@ -99,24 +109,72 @@ function toRow_(r) {
   v.firstResult = resultText_(v.firstMin, STD.first);
   v.lastResult = resultText_(v.lastMin, STD.last);
   v.completeText = v.lastTime ? 'ครบ' : 'ยังไม่ครบ';
-  v.pendingText = (v.pending || []).join(', ');
+  v.pendingText = ((v.waited && v.waited.length) ? v.waited : (v.pending || [])).join(', ');
   v.raw = JSON.stringify(r);
   return COLS.map(([k]) => (v[k] === null || v[k] === undefined) ? '' : v[k]);
 }
 
-/** POST {action:'upsert', record:{...}} — เพิ่มแถวใหม่ หรืออัปเดตแถวเดิมตาม id */
+/** อ่าน record ทั้งหมดจากคอลัมน์ raw (JSON) — ชีทอาจแปลงวันที่เป็นชนิด Date จึงไม่อ่านจากคอลัมน์อื่น */
+function readAll_(sheet, ncol) {
+  const n = sheet.getLastRow() - 1;
+  if (n < 1) return [];
+  const raws = sheet.getRange(2, ncol, n, 1).getValues();
+  const out = [];
+  raws.forEach(v => { if (v[0]) { try { out.push(JSON.parse(v[0])); } catch (_) {} } });
+  return out;
+}
+
+function closeSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(CLOSE_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(CLOSE_SHEET);
+    sh.getRange(1, 1, 1, CLOSE_COLS.length).setValues([CLOSE_COLS.map(c => c[1])])
+      .setFontWeight('bold').setBackground('#2F4FC9').setFontColor('#FFFFFF').setWrap(true);
+    sh.setFrozenRows(1);
+    sh.getRange('A:B').setNumberFormat('@');
+    sh.hideColumns(CLOSE_COLS.length);
+  }
+  return sh;
+}
+
+/**
+ * POST {action:'upsert', record}   เพิ่ม/อัปเดตการตรวจโต๊ะ (โต๊ะที่ปิดแล้วจะถูกล็อก แก้ไม่ได้)
+ * POST {action:'closeDay', report} บันทึกสรุปปิดการขายของสาขา
+ */
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
     const body = JSON.parse(e.postData.contents);
+
+    if (body.action === 'closeDay' && body.report) {
+      const r = body.report;
+      const sh = closeSheet_();
+      const v = Object.assign({}, r, { raw: JSON.stringify(r) });
+      const row = CLOSE_COLS.map(([k]) => (v[k] === null || v[k] === undefined) ? '' : v[k]);
+      // ปิดซ้ำวันเดิม สาขาเดิม = อัปเดตแถวเดิม
+      const all = readAll_(sh, CLOSE_COLS.length);
+      const idx = all.findIndex(x => x.date === r.date && x.branch === r.branch);
+      if (idx >= 0) sh.getRange(idx + 2, 1, 1, row.length).setValues([row]);
+      else sh.appendRow(row);
+      return json_({ ok: true });
+    }
+
     if (body.action !== 'upsert' || !body.record || !body.record.id) return json_({ ok: false, error: 'bad request' });
     const r = body.record;
     const sh = getSheet_();
-    const row = toRow_(r);
     const found = sh.getRange('A:A').createTextFinder(r.id).matchEntireCell(true).findNext();
-    if (found) sh.getRange(found.getRow(), 1, 1, row.length).setValues([row]);
-    else sh.appendRow(row);
+    if (found) {
+      // ล็อก: โต๊ะที่ปิดแล้ว (มีเวลาจานสุดท้าย) ห้ามแก้ไขทุกกรณี
+      try {
+        const prev = JSON.parse(sh.getRange(found.getRow(), COLS.length).getValue());
+        if (prev && prev.lastTime) return json_({ ok: false, locked: true, record: prev });
+      } catch (_) {}
+      sh.getRange(found.getRow(), 1, 1, COLS.length).setValues([toRow_(r)]);
+    } else {
+      sh.appendRow(toRow_(r));
+    }
     return json_({ ok: true, id: r.id, updated: !!found });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
@@ -125,23 +183,25 @@ function doPost(e) {
   }
 }
 
-/** GET ?action=list&branch=...&date=yyyy-MM-dd — รายการของสาขาในวันนั้น (ให้หลายเครื่องเห็นโต๊ะที่รอตรงกัน) */
+/**
+ * GET ?action=list&branch=&date=          รายการของสาขาในวันนั้น
+ * GET ?action=range&pin=&from=&to=        ข้อมูลทุกสาขาในช่วงวันที่ (หลังบ้าน AM ต้องใช้รหัส)
+ */
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.action !== 'list') return json_({ ok: true, app: 'MOD ตรวจโต๊ะ' });
-  const sh = getSheet_();
-  const n = sh.getLastRow() - 1;
-  if (n < 1) return json_({ ok: true, records: [] });
-  const vals = sh.getRange(2, 1, n, COLS.length).getValues();
-  // อ่านจากคอลัมน์ raw (JSON) เพราะชีทอาจแปลงวันที่เป็นชนิด Date
-  const iRaw = COLS.length - 1;
-  const out = [];
-  vals.forEach(v => {
-    if (!v[iRaw]) return;
-    try {
-      const r = JSON.parse(v[iRaw]);
-      if (r.date === p.date && r.branch === p.branch) out.push(r);
-    } catch (_) {}
-  });
-  return json_({ ok: true, records: out });
+  if (p.action === 'list') {
+    const recs = readAll_(getSheet_(), COLS.length).filter(r => r.date === p.date && r.branch === p.branch);
+    const close = readAll_(closeSheet_(), CLOSE_COLS.length).find(c => c.date === p.date && c.branch === p.branch) || null;
+    return json_({ ok: true, records: recs, close: close });
+  }
+  if (p.action === 'range') {
+    if (String(p.pin) !== ADMIN_PIN) return json_({ ok: false, error: 'pin' });
+    const inRange = d => d >= p.from && d <= p.to;
+    return json_({
+      ok: true,
+      records: readAll_(getSheet_(), COLS.length).filter(r => inRange(r.date)),
+      closes: readAll_(closeSheet_(), CLOSE_COLS.length).filter(c => inRange(c.date))
+    });
+  }
+  return json_({ ok: true, app: 'MOD ตรวจโต๊ะ' });
 }
