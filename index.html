@@ -397,7 +397,7 @@ table.tbl .r{text-align:right}
 </style>
 </head>
 <body>
-<div class="splash" id="splash" aria-hidden="true"><div><div class="lg" id="splashLogo"></div><div class="name">MOD CHECK</div></div></div>
+<div class="splash" id="splash" aria-hidden="true"><div><div class="lg" id="splashLogo"></div><div class="name">MOD CHECK</div><div id="splashVer" style="text-align:center;color:var(--ink-3);font-family:var(--mono);font-size:12px;line-height:16px"></div></div></div>
 <div class="app" id="app"></div>
 <div class="loader-bg" id="loader" role="status" aria-live="polite"><div class="loader">
   <div class="ring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="track" cx="32" cy="32" r="28" fill="none" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="28" fill="none" stroke-width="6"/></svg></div>
@@ -407,6 +407,7 @@ table.tbl .r{text-align:right}
 
 <script src="menu.js"></script>
 <script src="config.js"></script>
+<script src="version.js"></script>
 <script>
 "use strict";
 /* ================= Constants ================= */
@@ -674,7 +675,7 @@ function renderHome() {
     <button class="mcard" id="goAM"><div class="pat pat-b"></div><div class="lb"><b>หลังบ้าน AM</b><small>วิเคราะห์ทุกสาขา</small></div></button>
   </div>
   <p class="meta" style="justify-content:center;margin-top:var(--sp-300)">มาตรฐาน · ดื่ม ${STD.drink} · จานแรก ${STD.first} · ครบ ${STD.last} นาที</p>
-  <p class="meta" style="justify-content:center"><a href="manual.html" style="color:var(--ink-2)">${ic("book-open")}คู่มือการใช้งาน</a></p>`;
+  <p class="meta" style="justify-content:center"><a href="manual.html" style="color:var(--ink-2)">${ic("book-open")}คู่มือการใช้งาน</a><span>· v${(window.APP_VERSION||{}).v||"?"}</span></p>`;
 
   setSync();
   const nw = () => { vibrate(); newDraft(); go("check"); };
@@ -1245,6 +1246,7 @@ function renderSettings(first) {
 /* ================= Boot ================= */
 function boot() {
   $("#splashLogo").innerHTML = logoSVG(96);
+  $("#splashVer").textContent = window.APP_VERSION ? "v" + APP_VERSION.v : "";
   const start = location.hash === "#am" ? "am" : "home";
   go(start);
   if (start === "home" && (!BRANCHES.includes(settings.branch) || !settings.mod)) renderSettings(true);

@@ -42,7 +42,7 @@ b.k{background:var(--chip);padding:0 8px;border-radius:6px;font-weight:600;white
 <div class="wrap">
 <header>
   <img src="icons/apple-touch-icon.png" alt="">
-  <div><h1>MOD CHECK</h1><p>คู่มือการใช้งานแอปตรวจโต๊ะ สำหรับ MOD และ AM</p></div>
+  <div><h1>MOD CHECK</h1><p>คู่มือการใช้งานแอปตรวจโต๊ะ สำหรับ MOD และ AM</p><p id="ver" style="font-family:monospace"></p></div>
 </header>
 
 <nav>
@@ -69,10 +69,11 @@ b.k{background:var(--chip);padding:0 8px;border-radius:6px;font-weight:600;white
 <section id="install">
   <h2><span class="n">1</span>ติดตั้งไอคอนบนหน้าจอ</h2>
   <p>ลิงก์แอป: <a href="./">kanathip-a.github.io/mod-table-check</a></p>
-  <h3>iPhone (Safari)</h3>
+  <p><b>ใช้ Google Chrome เท่านั้น</b> ทั้ง iPhone และ Android ถ้ายังไม่มี ให้ติดตั้ง Chrome จาก App Store หรือ Play Store ก่อน</p>
+  <h3>iPhone (Chrome)</h3>
   <ol>
-    <li>เปิดลิงก์ด้วย Safari</li>
-    <li>แตะปุ่ม <b class="k">แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น)</li>
+    <li>เปิดลิงก์ด้วย Chrome</li>
+    <li>แตะปุ่ม <b class="k">แชร์</b> ที่แถบที่อยู่ด้านบน (สี่เหลี่ยมมีลูกศรขึ้น)</li>
     <li>เลือก <b class="k">เพิ่มไปยังหน้าจอโฮม</b> แล้วแตะ <b class="k">เพิ่ม</b></li>
   </ol>
   <h3>Android (Chrome)</h3>
@@ -152,12 +153,16 @@ b.k{background:var(--chip);padding:0 8px;border-radius:6px;font-weight:600;white
   <h3>กดปิดโต๊ะผิด</h3>
   <p>แก้ในแอปไม่ได้ แจ้ง AM ให้แก้ใน Google Sheet</p>
   <h3>ไอคอนบนหน้าจอยังเป็นแบบเก่า</h3>
-  <p>ลบไอคอนเดิมออก แล้วเพิ่มไปยังหน้าจอโฮมใหม่ตามข้อ 1</p>
+  <p>ลบไอคอนเดิมออก แล้วเพิ่มไปยังหน้าจอโฮมใหม่ด้วย Chrome ตามข้อ 1</p>
+  <h3>รู้ได้ยังไงว่าแอปเป็นเวอร์ชันล่าสุด</h3>
+  <p>ดูเลขเวอร์ชัน (เช่น v3.2) ที่ล่างสุดของหน้าแรกในแอป ต้องตรงกับเลขบนหัวคู่มือนี้ ถ้าไม่ตรง ให้ปิดแอปแล้วเปิดใหม่ หรือดึงหน้าจอลงเพื่อโหลดใหม่</p>
   <h3>ไม่เจอชื่อเมนู</h3>
   <p>พิมพ์ชื่อเองในช่องค้นหาได้เลย</p>
 </section>
 
 <a class="back" href="./">← กลับไปที่แอป</a>
 </div>
+<script src="version.js"></script>
+<script>if(window.APP_VERSION)document.getElementById("ver").textContent="เวอร์ชัน v"+APP_VERSION.v+" · อัปเดต "+APP_VERSION.date</script>
 </body>
 </html>
