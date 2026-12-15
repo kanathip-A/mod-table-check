@@ -413,7 +413,7 @@ table.tbl .r{text-align:right}
 /* ================= Constants ================= */
 const STD = { drink: 5, first: 10, last: 25 };      // นาที นับจากเวลาสั่ง
 const BRANCHES = ["ACP", "ZR", "FPR", "BU", "TU", "YCR", "CAY", "MVR", "SMA"];
-const LS = { settings: "mod_settings", recs: "mod_records", queue: "mod_queue", closes: "mod_closes" };
+const LS = { settings: "mod_settings", recs: "mod_records", queue: "mod_queue", closes: "mod_closes", draft: "mod_draft" };
 const MENU = (window.MENU || []).map(([n, d]) => ({ n, d: !!d, k: n.toLowerCase() }));
 const API = (window.MOD_CONFIG && window.MOD_CONFIG.scriptUrl) || "";
 const HTML2PDF = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
@@ -433,6 +433,9 @@ const am = { pin: sessionStorage.getItem("am_pin") || "", period: "today", branc
 /* ================= Utils ================= */
 function load(k, def) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? def; } catch { return def; } }
 function save(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+/** เก็บฟอร์มที่กำลังกรอกไว้ในเครื่อง: จอดับ/แอปรีโหลด แล้วกลับมากรอกต่อได้ */
+function saveDraft() { if (draft && view === "check") save(LS.draft, draft); }
+function clearDraft() { localStorage.removeItem(LS.draft); }
 const pad = n => String(n).padStart(2, "0");
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -474,14 +477,18 @@ const Loader = {
   show(msg) { $("#loaderMsg").textContent = msg; $("#loader").classList.add("on"); },
   hide() { $("#loader").classList.remove("on"); }
 };
-function iosAlert({ title, text, ok = "ตกลง", cancel = "ยกเลิก", tone = "dark" }) {
+function iosAlert({ title, text, ok = "ตกลง", cancel = "ยกเลิก", tone = "dark", input = null }) {
   return new Promise(res => {
     const bg = document.createElement("div"); bg.className = "alert-bg";
     bg.innerHTML = `<div class="alert" role="alertdialog" aria-modal="true" aria-labelledby="alT"><h3 id="alT">${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ""}
+      ${input ? `<input class="field field-table" id="alIn" autocomplete="off" autocapitalize="characters" placeholder="${esc(input.placeholder || "")}" value="${esc(input.value || "")}" style="margin-bottom:var(--sp-100)">` : ""}
       <button class="btn btn-${tone}" data-a="1">${esc(ok)}</button>${cancel ? `<button class="btn btn-gray" data-a="0">${esc(cancel)}</button>` : ""}</div>`;
     document.body.appendChild(bg);
-    bg.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { bg.remove(); res(b.dataset.a === "1"); });
-    bg.querySelector("[data-a]").focus();
+    const inp = bg.querySelector("#alIn");
+    const done = v => { bg.remove(); res(input ? (v ? inp.value.trim().toUpperCase() : null) : v); };
+    bg.querySelectorAll("[data-a]").forEach(b => b.onclick = () => done(b.dataset.a === "1"));
+    if (inp) { inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); done(true); } }; setTimeout(() => inp.focus(), 30); }
+    else bg.querySelector("[data-a]").focus();
   });
 }
 /** หน้าจอสำเร็จ: วงเขียว + เครื่องหมายถูก + confetti / ไม่ผ่าน = วงแดง + X */
@@ -750,7 +757,7 @@ function renderCheck() {
 
   $("#app").innerHTML = `
   ${topbar(`<span class="disp">${existing ? "ตรวจต่อ" : "ตรวจโต๊ะ"}</span>`, backBtn, `<span class="pill" id="sync"></span>`)}
-  <h1 class="title-l">${title}</h1>
+  <h1 class="title-l" style="display:flex;align-items:center;gap:var(--sp-100)">${title}${existing ? `<button class="btn btn-sm btn-gray" id="btnMove" style="font-family:inherit">${ic("arrows-left-right")}ย้ายโต๊ะ</button>` : ""}</h1>
   <p class="meta">${existing ? `สั่ง ${d.orderTime} · ผ่านไป ${diff(d.orderTime, nowHM())} นาที · เริ่มโดย ${esc(d.mod)}` : "ถามลูกค้า แล้วแตะตามลำดับ"}</p>
 
   <section class="step" style="margin-top:var(--sp-200)">
@@ -804,7 +811,7 @@ function renderCheck() {
     <button class="btn ${closing ? "btn-lime" : "btn-dark"} btn-xl" id="btnSave" ${s1 ? "" : "disabled"}>
       ${ic(closing ? "lock-simple" : "floppy-disk")}${closing ? "ปิดโต๊ะ" : "บันทึก (ติดตามต่อ)"}</button>
   </div></div>`;
-  bindCheck();
+  bindCheck(); saveDraft();
 }
 function searchHTML(key, ph) {
   return `<div class="search">${ic("magnifying-glass")}<input class="field" data-search="${key}" placeholder="${ph}" autocomplete="off" enterkeyhint="done"></div>
@@ -814,28 +821,29 @@ function rerender() { const y = window.scrollY; renderCheck(); setSync(); window
 
 function bindCheck() {
   const d = draft;
-  const dirty = () => { d._dirty = true; };
+  const dirty = (...k) => { d._dirty = true; d._touched = [...new Set([...(d._touched || []), ...k])]; saveDraft(); };
   $("#btnBack").onclick = async () => {
     if (((!d._existing && (d.table || d.firstTime)) || (d._existing && d._dirty)) && !(await iosAlert({ title: "ยังไม่ได้บันทึก", text: "ออกจากหน้านี้ ข้อมูลที่กรอกจะหายไป", ok: "ออก", cancel: "อยู่ต่อ" }))) return;
-    go("home");
+    clearDraft(); go("home");
   };
   const t = $("#inTable");
-  t.oninput = () => { d.table = t.value.trim().toUpperCase(); $("#btnSave").disabled = !d.table; };
+  t.oninput = () => { d.table = t.value.trim().toUpperCase(); $("#btnSave").disabled = !d.table; saveDraft(); };
+  const mv = $("#btnMove"); if (mv) mv.onclick = () => moveTable(d, dirty);
   t.onchange = () => rerender();
-  $("#inNote").oninput = e => { d.note = e.target.value; dirty(); };
-  $$("[data-time]").forEach(inp => inp.onchange = e => { if (e.target.value) { d[e.target.dataset.time] = e.target.value; dirty(); rerender(); } });
-  $$("[data-nudge]").forEach(b => b.onclick = () => { d.orderTime = shift(d.orderTime, +b.dataset.nudge); dirty(); vibrate(6); rerender(); });
+  $("#inNote").oninput = e => { d.note = e.target.value; dirty("note"); };
+  $$("[data-time]").forEach(inp => inp.onchange = e => { if (e.target.value) { d[e.target.dataset.time] = e.target.value; dirty(e.target.dataset.time); rerender(); } });
+  $$("[data-nudge]").forEach(b => b.onclick = () => { d.orderTime = shift(d.orderTime, +b.dataset.nudge); dirty("orderTime"); vibrate(6); rerender(); });
   $$("[data-stamp]").forEach(b => b.onclick = () => {
-    const k = b.dataset.stamp; d[k] = nowHM(); vibrate(); dirty();
+    const k = b.dataset.stamp; d[k] = nowHM(); vibrate(); dirty(k, "noDrink", "complete", "pending", "firstTime");
     if (k === "drinkTime") d.noDrink = false;
     if (k === "lastTime") { d.complete = true; d.pending = []; if (!d.firstTime) d.firstTime = d.lastTime; }
     rerender(); toast("บันทึกเวลา " + d[k], "clock");
   });
-  $$("[data-clear]").forEach(b => b.onclick = () => { const k = b.dataset.clear; d[k] = ""; dirty(); if (k === "lastTime" && d.complete === true) d.complete = null; rerender(); });
-  const nd = $("#btnNoDrink"); if (nd) nd.onclick = () => { d.noDrink = !d.noDrink; dirty(); rerender(); };
-  const fc = $("#btnFirstChange"); if (fc) fc.onclick = () => { d.firstDish = ""; dirty(); rerender(); setTimeout(() => $('[data-search="first"]')?.focus(), 50); };
+  $$("[data-clear]").forEach(b => b.onclick = () => { const k = b.dataset.clear; d[k] = ""; dirty(k, "complete"); if (k === "lastTime" && d.complete === true) d.complete = null; rerender(); });
+  const nd = $("#btnNoDrink"); if (nd) nd.onclick = () => { d.noDrink = !d.noDrink; dirty("noDrink"); rerender(); };
+  const fc = $("#btnFirstChange"); if (fc) fc.onclick = () => { d.firstDish = ""; dirty("firstDish"); rerender(); setTimeout(() => $('[data-search="first"]')?.focus(), 50); };
   $$("[data-complete]").forEach(b => b.onclick = () => {
-    vibrate(); dirty();
+    vibrate(); dirty("complete", "pending", "lastTime", "firstTime", "checkTime");
     if (b.dataset.complete === "1") {
       d.complete = true; d.pending = [];
       if (!d.lastTime) d.lastTime = nowHM();
@@ -845,14 +853,14 @@ function bindCheck() {
     rerender();
   });
   $$("[data-unpend]").forEach(b => b.onclick = () => {
-    const name = d.pending.splice(+b.dataset.unpend, 1)[0]; dirty();
+    const name = d.pending.splice(+b.dataset.unpend, 1)[0]; dirty("pending", "waited");
     if (!d._existing) d.waited = d.waited.filter(w => w !== name);   // ลบเพราะเลือกผิด
     rerender();
   });
   $$("[data-search]").forEach(inp => {
     const key = inp.dataset.search, box = $(`[data-results="${key}"]`);
     const pick = name => {
-      name = name.trim(); if (!name) return; dirty();
+      name = name.trim(); if (!name) return; dirty(key === "first" ? "firstDish" : "pending", "waited", "checkTime");
       if (key === "first") d.firstDish = name;
       else if (!d.pending.includes(name)) { d.pending.push(name); if (!d.waited.includes(name)) d.waited.push(name); d.checkTime = nowHM(); }
       vibrate(); rerender();
@@ -879,8 +887,12 @@ function bindCheck() {
     if (!d.table) { toast("ใส่เลขโต๊ะก่อน", "warning"); $("#inTable").focus(); return; }
     if (d.complete === false && !d.pending.length) { toast("เลือกรายการที่ลูกค้ารอ", "warning"); $('[data-search="pending"]')?.focus(); return; }
     if (d.lastTime && !(await iosAlert({ title: `ปิดโต๊ะ ${d.table}?`, text: "ปิดแล้วข้อมูลจะถูกล็อก แก้ไขไม่ได้ทุกกรณี", ok: "ปิดโต๊ะ", tone: "lime" }))) return;
-    const r = Object.assign({}, d); delete r._existing; delete r._dirty;
+    const sb = $("#btnSave"); sb.disabled = true;
+    const r = await prepareSave(d);
+    if (!r) { sb.disabled = false; return; }
+    if (r === "opened") return;
     persist(r);   // บันทึกในเครื่องทันที ส่งขึ้นชีทเบื้องหลัง
+    clearDraft();
     if (r.lastTime) {
       const ok = r.overall === "ผ่าน";
       go("home");
@@ -889,6 +901,60 @@ function bindCheck() {
       go("home"); toast(`บันทึกโต๊ะ ${r.table} แล้ว`, "check-circle");
     }
   };
+}
+
+/* ================= หลายเครื่องตรวจพร้อมกัน ================= */
+const openSame = (table, exceptId) => records.find(r => r.date === dstr() && r.branch === settings.branch && !r.lastTime && r.table === table && r.id !== exceptId);
+/** ดึงข้อมูลล่าสุดก่อนบันทึก (รอไม่เกิน 4 วินาที ถ้าเน็ตช้าก็บันทึกในเครื่องไปก่อน) */
+const pullQuick = () => Promise.race([pull(), new Promise(r => setTimeout(r, 4000))]);
+/**
+ * โต๊ะใหม่: ถ้ามีเครื่องอื่นเปิดโต๊ะเลขเดียวกันค้างอยู่ ให้รวมเป็นโต๊ะเดียว ไม่สร้างซ้ำ
+ * ตรวจต่อ: ใช้ข้อมูลล่าสุดบนชีทเป็นฐาน แล้วทับเฉพาะช่องที่เครื่องนี้แก้ (ไม่ลบสิ่งที่อีกเครื่องกรอก)
+ */
+async function prepareSave(d) {
+  await pullQuick();
+  const clean = x => { const r = JSON.parse(JSON.stringify(x)); delete r._existing; delete r._dirty; delete r._touched; return r; };
+  if (!d._existing) {
+    const other = openSame(d.table);
+    if (other) {
+      const yes = await iosAlert({ title: `โต๊ะ ${d.table} มีคนตรวจอยู่แล้ว`, text: `เริ่มโดย ${other.mod} สั่ง ${other.orderTime} · รวมข้อมูลเข้าโต๊ะเดิมแล้วตรวจต่อ`, ok: "รวมและตรวจต่อ", cancel: "แก้เลขโต๊ะ" });
+      if (!yes) { $("#inTable")?.removeAttribute("readonly"); $("#inTable")?.focus(); return null; }
+      const m = JSON.parse(JSON.stringify(other));
+      for (const k of ["drinkTime", "firstTime", "firstDish", "lastTime", "note"]) if (!m[k] && d[k]) m[k] = d[k];
+      if (d.noDrink && !m.drinkTime) m.noDrink = true;
+      m.waited = [...new Set([...(m.waited || []), ...(d.waited || [])])];
+      if (d.pending.length) { m.pending = [...new Set([...(m.pending || []), ...d.pending])]; m.complete = false; }
+      if (m.lastTime) m.complete = true;
+      draft = m; draft._existing = true; draft._dirty = true; draft._touched = Object.keys(m);
+      go("check"); toast(`รวมเข้าโต๊ะ ${m.table} แล้ว ตรวจแล้วกดบันทึก`, "arrows-merge");
+      return "opened";
+    }
+    return clean(d);
+  }
+  const base = records.find(x => x.id === d.id);
+  if (base && base.lastTime && base.updatedAt !== d.updatedAt) {
+    toast(`โต๊ะ ${base.table} ถูกปิดจากอีกเครื่องแล้ว`, "lock-simple"); clearDraft(); detailId = base.id; go("detail"); return "opened";
+  }
+  if (!base || (base.updatedAt || "") <= (d.updatedAt || "")) return clean(d);
+  const r = clean(base);
+  for (const k of d._touched || []) r[k] = JSON.parse(JSON.stringify(d[k] ?? ""));
+  r.waited = [...new Set([...(base.waited || []), ...(d.waited || [])])];
+  if ((d._touched || []).includes("note") && base.note && d.note !== base.note && !d.note.includes(base.note)) r.note = [base.note, d.note].filter(Boolean).join(" · ");
+  return r;
+}
+
+/* ================= ย้ายโต๊ะ ================= */
+async function moveTable(d, dirty) {
+  const to = await iosAlert({ title: `ย้ายโต๊ะ ${d.table} ไปโต๊ะ`, text: "เวลาสั่งและเวลาอาหารเดิมยังนับต่อ", ok: "ย้ายโต๊ะ", cancel: "ยกเลิก", tone: "lime", input: { placeholder: "เลขโต๊ะใหม่ เช่น B2" } });
+  if (!to || to === d.table) return;
+  const other = openSame(to, d.id);
+  if (other && !(await iosAlert({ title: `โต๊ะ ${to} มีการตรวจค้างอยู่`, text: `เริ่มโดย ${other.mod} สั่ง ${other.orderTime} · ยืนยันย้ายไปโต๊ะนี้?`, ok: "ย้ายต่อ", cancel: "ยกเลิก" }))) return;
+  const from = d.table, at = nowHM();
+  d.moves = [...(d.moves || []), { from, to, at, by: settings.mod }];
+  d.table = to;
+  d.note = [d.note, `ย้ายจากโต๊ะ ${from} → ${to} (${at})`].filter(Boolean).join(" · ");
+  dirty("table", "moves", "note"); vibrate(); rerender();
+  toast(`ย้ายไปโต๊ะ ${to} แล้ว กดบันทึกเพื่อยืนยัน`, "arrows-left-right");
 }
 
 /* ================= Detail (locked, read-only) ================= */
@@ -1248,14 +1314,19 @@ function boot() {
   $("#splashLogo").innerHTML = logoSVG(96);
   $("#splashVer").textContent = window.APP_VERSION ? "v" + APP_VERSION.v : "";
   const start = location.hash === "#am" ? "am" : "home";
-  go(start);
+  const kept = load(LS.draft, null);
+  const keptRec = kept && records.find(r => r.id === kept.id);
+  if (start === "home" && kept && kept.date === dstr() && kept.branch === settings.branch && (kept._dirty || kept.table) && !(keptRec && keptRec.lastTime)) {
+    draft = kept; go("check"); setTimeout(() => toast(`กู้ข้อมูลโต๊ะ ${kept.table || "ใหม่"} ที่กรอกค้างไว้แล้ว`, "arrow-counter-clockwise"), 400);
+  } else { clearDraft(); go(start); }
   if (start === "home" && (!BRANCHES.includes(settings.branch) || !settings.mod)) renderSettings(true);
   setTimeout(() => $("#splash").classList.add("out"), 250);
   flush(); pull();
   setInterval(flush, 30000);
   // เครื่องอื่นตรวจโต๊ะเดียวกันได้: ดึงข้อมูลล่าสุดทุก 15 วินาทีขณะเปิดแอป
   setInterval(() => { if (!document.hidden && (view === "home" || view === "check")) pull(); }, 15000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { flush(); pull(); if (view === "home") renderHome(); } });
+  window.addEventListener("pagehide", saveDraft);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); if (!document.hidden) { flush(); pull(); if (view === "home") renderHome(); } });
 }
 boot();
 </script>
