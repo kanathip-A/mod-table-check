@@ -355,6 +355,8 @@ table.tbl .r{text-align:right}
 
 .fade-in{animation:fi .4s var(--ease) both}
 @keyframes fi{from{opacity:0;transform:translateY(10px)}}
+/* วาดหน้าซ้ำเพื่ออัปเดตข้อมูล: ไม่เล่นแอนิเมชันเข้าใหม่ (กันจอกระพริบ) */
+.quiet .fade-in,.quiet .stagger>*,.quiet .wave i,.quiet .bar-fill,.quiet .col .c{animation:none}
 .stagger>*{animation:fi .4s var(--ease) both}
 .stagger>*:nth-child(2){animation-delay:.03s}.stagger>*:nth-child(3){animation-delay:.06s}.stagger>*:nth-child(4){animation-delay:.09s}.stagger>*:nth-child(n+5){animation-delay:.12s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
@@ -597,8 +599,10 @@ function pull() {
   })();
   return pulling;
 }
+/** วาดหน้าแรกใหม่แบบเงียบ: คงตำแหน่งเลื่อน ไม่เล่นแอนิเมชันซ้ำ */
+function refreshHome() { const y = window.scrollY; $("#app").classList.add("quiet"); renderHome(); window.scrollTo(0, y); }
 function onRemoteChange() {
-  if (view === "home") { const y = window.scrollY; renderHome(); window.scrollTo(0, y); }
+  if (view === "home") refreshHome();
   else if (view === "check" && draft && draft._existing && !draft._dirty) {
     const r = records.find(x => x.id === draft.id);
     if (r && r.lastTime) { toast(`โต๊ะ ${r.table} ถูกปิดจากอีกเครื่องแล้ว`, "lock-simple"); detailId = r.id; go("detail"); }
@@ -610,6 +614,7 @@ window.addEventListener("online", () => { flush(); pull(); });
 /* ================= Router ================= */
 function go(v) {
   view = v; clearInterval(tick); window.scrollTo(0, 0);
+  $("#app").classList.remove("quiet");
   $("#app").classList.toggle("with-bar", v === "check");
   if (v === "home") renderHome();
   else if (v === "check") renderCheck();
@@ -691,7 +696,9 @@ function renderHome() {
   $("#goReport").onclick = () => { vibrate(8); go("report"); };
   $("#goAM").onclick = () => { vibrate(8); go("am"); };
   detailBack = "home"; bindOpen();
-  tick = setInterval(() => { if (view === "home" && !document.hidden) { const y = window.scrollY; renderHome(); window.scrollTo(0, y); } }, 30000);
+  // ล้างตัวจับเวลาเดิมก่อนเสมอ ไม่งั้นทุกครั้งที่วาดใหม่จะซ้อนตัวจับเวลาเพิ่มเป็นทวีคูณ แล้วจอกระพริบถี่ขึ้นเรื่อยๆ
+  clearInterval(tick);
+  tick = setInterval(() => { if (view === "home" && !document.hidden) refreshHome(); }, 30000);
 }
 function subOf(r) {
   return r.pending && r.pending.length ? "รอ " + r.pending.join(", ") : (r.firstTime ? "รอจานที่เหลือ" : r.firstDish ? "รอ " + r.firstDish : "รอจานแรก");
@@ -817,7 +824,7 @@ function searchHTML(key, ph) {
   return `<div class="search">${ic("magnifying-glass")}<input class="field" data-search="${key}" placeholder="${ph}" autocomplete="off" enterkeyhint="done"></div>
     <div class="results hidden" data-results="${key}"></div>`;
 }
-function rerender() { const y = window.scrollY; renderCheck(); setSync(); window.scrollTo(0, y); }
+function rerender() { const y = window.scrollY; $("#app").classList.add("quiet"); renderCheck(); setSync(); window.scrollTo(0, y); }
 
 function bindCheck() {
   const d = draft;
@@ -1326,7 +1333,7 @@ function boot() {
   // เครื่องอื่นตรวจโต๊ะเดียวกันได้: ดึงข้อมูลล่าสุดทุก 15 วินาทีขณะเปิดแอป
   setInterval(() => { if (!document.hidden && (view === "home" || view === "check")) pull(); }, 15000);
   window.addEventListener("pagehide", saveDraft);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); if (!document.hidden) { flush(); pull(); if (view === "home") renderHome(); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); if (!document.hidden) { flush(); pull(); if (view === "home") refreshHome(); } });
 }
 boot();
 </script>
