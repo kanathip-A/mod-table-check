@@ -362,15 +362,16 @@ table.tbl .r{text-align:right}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 
 /* ================= PDF report (always light, A4 794px) ================= */
-.pdf-host{position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000}
-.pdf{width:794px;font-family:"Anuphan",sans-serif;color:#141414;background:#fff;font-size:13px;line-height:20px}
+.pdf-host{position:absolute;left:-10000px;top:0;width:794px;background:#fff;color:#000}
+.pdf{width:794px;min-height:1123px;display:flex;flex-direction:column;font-family:"Anuphan",sans-serif;color:#141414;background:#fff;font-size:13px;line-height:20px}
 .pdf .hd{background:#0E0E0E;color:#fff;padding:28px 40px;display:flex;align-items:center;gap:18px}
 .pdf .hd .t{flex:1}
 .pdf .hd .en{font-family:"Anton";font-size:30px;line-height:34px;letter-spacing:.01em}
 .pdf .hd .th{font-size:15px;color:#C9C9C2;margin-top:2px}
 .pdf .hd .br{font-family:"Anton";font-size:52px;line-height:52px;color:#C8F031;text-align:right}
 .pdf .hd .br small{display:block;font-family:"Anuphan";font-size:12px;line-height:16px;color:#C9C9C2;font-weight:600}
-.pdf .bd{padding:24px 40px 32px}
+.pdf .bd{padding:24px 40px 16px;flex:1}
+.pdf .hd2{background:#0E0E0E;color:#fff;padding:12px 40px;display:flex;justify-content:space-between;font-size:12px;font-weight:600}
 .pdf .metaT{width:100%;border-collapse:collapse;margin-bottom:18px}
 .pdf .metaT td{border:1px solid #E4E4DE;padding:7px 10px;font-size:12px}
 .pdf .metaT td.k{background:#F4F4EF;color:#555;width:16%;font-weight:600}
@@ -385,17 +386,15 @@ table.tbl .r{text-align:right}
 .pdf .kpi .v{font-family:"Anton";font-size:30px;line-height:38px}
 .pdf .kpi .v small{font-family:"Anuphan";font-size:12px;color:#666;margin-left:3px}
 .pdf table.t{width:100%;border-collapse:collapse;font-size:12px}
-.pdf tr{page-break-inside:avoid}
 .pdf table.t th{background:#0E0E0E;color:#fff;text-align:left;padding:6px 8px;font-weight:600}
 .pdf table.t td{padding:6px 8px;border-bottom:1px solid #E4E4DE}
 .pdf table.t tr:nth-child(even) td{background:#FAFAF7}
 .pdf .ok{color:#0B7A3B;font-weight:700}.pdf .bad{color:#C4161F;font-weight:700}.pdf .wait{color:#555;font-weight:700}
-.pdf .pb{height:8px;border-radius:4px;background:#ECECE6;overflow:hidden;width:120px;display:inline-block;vertical-align:middle;margin-right:6px}
-.pdf .pb i{display:block;height:100%}
+.pdf .pb{height:8px;border-radius:4px;width:120px;display:inline-block;vertical-align:middle;margin-right:6px}
 .pdf ol{margin:0;padding-left:20px}.pdf li{margin:3px 0}
 .pdf .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:36px;text-align:center;font-size:12px;color:#444}
 .pdf .sign div{border-top:1px solid #999;padding-top:6px}
-.pdf .foot{margin-top:22px;color:#8A8A84;font-size:10px;display:flex;justify-content:space-between;border-top:1px solid #E4E4DE;padding-top:8px}
+.pdf .foot{margin:0 40px 24px;color:#8A8A84;font-size:10px;display:flex;justify-content:space-between;border-top:1px solid #E4E4DE;padding-top:8px}
 </style>
 </head>
 <body>
@@ -418,7 +417,7 @@ const BRANCHES = ["ACP", "ZR", "FPR", "BU", "TU", "YCR", "CAY", "MVR", "SMA"];
 const LS = { settings: "mod_settings", recs: "mod_records", queue: "mod_queue", closes: "mod_closes", draft: "mod_draft" };
 const MENU = (window.MENU || []).map(([n, d]) => ({ n, d: !!d, k: n.toLowerCase() }));
 const API = (window.MOD_CONFIG && window.MOD_CONFIG.scriptUrl) || "";
-const HTML2PDF = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+const PDF_LIBS = ["lib/html2canvas.min.js", "lib/jspdf.umd.min.js"];
 
 /* ================= State ================= */
 let settings = load(LS.settings, { branch: "", mod: "" });
@@ -1125,19 +1124,19 @@ function reportText(s, ins) {
     + `เครื่องดื่ม ${pct(s.drink.pass, s.drink.n) ?? "-"}% · จานแรก ${pct(s.first.pass, s.first.n) ?? "-"}% · จานสุดท้าย ${pct(s.last.pass, s.last.n) ?? "-"}%\n`
     + ins.map(i => "• " + i.t).join("\n");
 }
-function pdfHTML(recs, s, ins) {
+/** ชิ้นส่วนรายงาน ให้ buildPdfPages นำไปจัดลงหน้า A4 */
+function pdfParts(recs, s, ins) {
   const m = (min, pass) => min == null ? "–" : `<span class="${pass ? "ok" : "bad"}">${min}</span>`;
   const sorted = recs.slice().sort((a, b) => toMin(a.orderTime) - toMin(b.orderTime));
-  const rows = sorted.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.table)}</b></td><td>${r.orderTime}</td><td>${r.noDrink ? "ไม่สั่ง" : m(r.drinkMin, r.drinkPass)}</td><td>${m(r.firstMin, r.firstPass)}</td><td>${esc(r.firstDish || "")}</td><td>${m(r.lastMin, r.lastPass)}</td><td class="${r.overall === "ผ่าน" ? "ok" : r.overall === "รอ" ? "wait" : "bad"}">${r.overall === "รอ" ? "ยังไม่ปิด" : r.overall}</td><td>${esc(r.lastMod || r.mod)}</td></tr>`).join("");
-  const line = (name, o, lim) => { const p = pct(o.pass, o.n); return `<tr><td><b>${name}</b></td><td>≤ ${lim} นาที</td><td><span class="pb"><i style="width:${p || 0}%;background:${p >= 80 ? "#12A150" : "#E0262F"}"></i></span><span class="${p == null ? "" : p >= 80 ? "ok" : "bad"}">${p ?? "–"}%</span> (${o.pass}/${o.n})</td><td>${f1(o.avg)}</td><td class="${p == null ? "" : p >= 80 ? "ok" : "bad"}">${p == null ? "–" : p >= 80 ? "ผ่าน" : "ต้องแก้ไข"}</td></tr>`; };
+  const rows = sorted.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.table)}</b></td><td>${r.orderTime}</td><td>${r.noDrink ? "ไม่สั่ง" : m(r.drinkMin, r.drinkPass)}</td><td>${m(r.firstMin, r.firstPass)}</td><td>${esc(r.firstDish || "")}</td><td>${m(r.lastMin, r.lastPass)}</td><td class="${r.overall === "ผ่าน" ? "ok" : r.overall === "รอ" ? "wait" : "bad"}">${r.overall === "รอ" ? "ยังไม่ปิด" : r.overall}</td><td>${esc(r.lastMod || r.mod)}</td></tr>`);
+  const line = (name, o, lim) => { const p = pct(o.pass, o.n); return `<tr><td><b>${name}</b></td><td>≤ ${lim} นาที</td><td><span class="pb" style="background:linear-gradient(90deg,${p >= 80 ? "#12A150" : "#E0262F"} ${p || 0}%,#ECECE6 ${p || 0}%)"></span><span class="${p == null ? "" : p >= 80 ? "ok" : "bad"}">${p ?? "–"}%</span> (${o.pass}/${o.n})</td><td>${f1(o.avg)}</td><td class="${p == null ? "" : p >= 80 ? "ok" : "bad"}">${p == null ? "–" : p >= 80 ? "ผ่าน" : "ต้องแก้ไข"}</td></tr>`; };
   const closed = closes[settings.branch + "|" + dstr()];
   const span = sorted.length ? `${sorted[0].orderTime} – ${sorted[sorted.length - 1].orderTime}` : "–";
   const mods = [...new Set(recs.flatMap(r => [r.mod, r.lastMod]).filter(Boolean))].join(", ") || settings.mod;
   const good = s.passPct != null && s.passPct >= 80;
-  return `<div class="pdf">
-    <div class="hd">${logoSVG(64)}<div class="t"><div class="en">MOD TABLE CHECK REPORT</div><div class="th">รายงานสรุปผลการตรวจโต๊ะประจำวัน</div></div>
-      <div class="br">${esc(settings.branch)}<small>${thDate(dstr())}</small></div></div>
-    <div class="bd">
+  const top = `<div class="hd">${logoSVG(64)}<div class="t"><div class="en">MOD TABLE CHECK REPORT</div><div class="th">รายงานสรุปผลการตรวจโต๊ะประจำวัน</div></div>
+      <div class="br">${esc(settings.branch)}<small>${thDate(dstr())}</small></div></div>`;
+  const body = `
       <table class="metaT"><tr><td class="k">สาขา</td><td>${esc(settings.branch)}</td><td class="k">วันที่</td><td>${thDate(dstr())}</td></tr>
         <tr><td class="k">ผู้สรุปรายงาน</td><td>${esc(settings.mod)}</td><td class="k">เวลาปิดการขาย</td><td>${closed ? esc(closed.closedAt) + " น." : "ยังไม่ปิดการขาย"}</td></tr>
         <tr><td class="k">MOD ที่ตรวจ</td><td>${esc(mods)}</td><td class="k">ช่วงเวลาที่ตรวจ</td><td>${span}</td></tr></table>
@@ -1152,28 +1151,67 @@ function pdfHTML(recs, s, ins) {
       <h2><span>02</span>ผลตามมาตรฐานเวลา</h2>
       <table class="t"><tr><th>จุดตรวจ</th><th>มาตรฐาน</th><th>อัตราผ่าน</th><th>เฉลี่ย (นาที)</th><th>สรุป</th></tr>
         ${line("เครื่องดื่ม", s.drink, STD.drink)}${line("อาหารจานแรก", s.first, STD.first)}${line("อาหารจานสุดท้าย", s.last, STD.last)}</table>
-      <h2><span>03</span>ประเด็นที่พบและข้อเสนอแนะ</h2><ol>${ins.map(i => `<li class="${i.c === "bad" ? "bad" : ""}" style="font-weight:${i.c === "bad" ? 700 : 400}">${esc(i.t)}</li>`).join("")}</ol>
-      <h2><span>04</span>รายละเอียดรายโต๊ะ (นาทีหลังสั่ง)</h2>
-      <table class="t"><tr><th>#</th><th>โต๊ะ</th><th>สั่ง</th><th>ดื่ม</th><th>จานแรก</th><th>เมนูจานแรก</th><th>ครบ</th><th>ผล</th><th>MOD</th></tr>${rows}</table>
-      <div class="sign"><div>MOD ผู้สรุป<br>${esc(settings.mod)}</div><div>ผู้จัดการสาขา</div><div>Area Manager (AM)</div></div>
-      <div class="foot"><span>สร้างจากระบบ MOD Check · ${thDate(dstr())} ${nowHM()} น.</span><span>มาตรฐาน: เครื่องดื่ม ${STD.drink} · จานแรก ${STD.first} · จานสุดท้าย ${STD.last} นาที · <span style="color:#0B7A3B">เขียว = ผ่าน</span> · <span style="color:#C4161F">แดง = ไม่ผ่าน</span></span></div>
-    </div></div>`;
+      <h2><span>03</span>ประเด็นที่พบและข้อเสนอแนะ</h2><ol>${ins.map(i => `<li class="${i.c === "bad" ? "bad" : ""}" style="font-weight:${i.c === "bad" ? 700 : 400}">${esc(i.t)}</li>`).join("")}</ol>`;
+  const table = `<h2><span>04</span>รายละเอียดรายโต๊ะ (นาทีหลังสั่ง)</h2>
+      <table class="t"><tbody><tr><th>#</th><th>โต๊ะ</th><th>สั่ง</th><th>ดื่ม</th><th>จานแรก</th><th>เมนูจานแรก</th><th>ครบ</th><th>ผล</th><th>MOD</th></tr></tbody></table>`;
+  const sign = `<div class="sign"><div>MOD ผู้สรุป<br>${esc(settings.mod)}</div><div>ผู้จัดการสาขา</div><div>Area Manager (AM)</div></div>`;
+  const foot = `<div class="foot"><span>สร้างจากระบบ MOD Check · ${thDate(dstr())} ${nowHM()} น. · <span class="pno"></span></span><span>มาตรฐาน: เครื่องดื่ม ${STD.drink} · จานแรก ${STD.first} · จานสุดท้าย ${STD.last} นาที · <span style="color:#0B7A3B">เขียว = ผ่าน</span> · <span style="color:#C4161F">แดง = ไม่ผ่าน</span></span></div>`;
+  const top2 = `<div class="hd2"><span>MOD TABLE CHECK REPORT · ${esc(settings.branch)}</span><span>${thDate(dstr())}</span></div>`;
+  return { top, top2, body, table, rows, sign, foot };
+}
+/** จัดเนื้อหาลงหน้า A4 ทีละแถว: แถวไม่ขาดกลางหน้า หัวตารางซ้ำทุกหน้า */
+function buildPdfPages(host, p) {
+  const H = 1123, pages = [];
+  const frag = html => { const t = document.createElement("template"); t.innerHTML = html; return t.content; };
+  let pg, bd, tbody;
+  const over = () => pg.offsetHeight > H;
+  const add = html => bd.append(frag(html));
+  const newPage = head => {
+    pg = document.createElement("div"); pg.className = "pdf";
+    pg.innerHTML = `${head}<div class="bd"></div>${p.foot}`;
+    host.appendChild(pg); pages.push(pg); bd = pg.querySelector(".bd");
+  };
+  const newTable = () => { add(p.table); tbody = bd.lastElementChild.tBodies[0]; };
+  newPage(p.top); add(p.body); newTable();
+  p.rows.forEach((row, i) => {
+    tbody.appendChild(frag(row));
+    if (!over()) return;
+    const tr = tbody.lastElementChild;
+    if (i === 0) { const t = bd.lastElementChild; t.previousElementSibling.remove(); t.remove(); }
+    newPage(p.top2); newTable(); tbody.appendChild(tr);
+  });
+  add(p.sign);
+  if (over()) {
+    // ช่องลงชื่อไม่พอที่: ยกไปหน้าใหม่พร้อมแถวท้ายๆ ไม่ให้หน้าสุดท้ายมีแต่ลายเซ็น
+    const sign = bd.lastElementChild, trs = [...tbody.rows].slice(1), move = trs.slice(-Math.min(3, trs.length - 1) || trs.length);
+    newPage(p.top2); newTable(); move.forEach(tr => tbody.appendChild(tr)); bd.append(sign);
+  }
+  pages.forEach((el, i) => { el.querySelector(".pno").textContent = `หน้า ${i + 1}/${pages.length}`; });
+  return pages;
 }
 function loadScript(src) {
   return new Promise((res, rej) => {
-    if (window.html2pdf) return res();
-    const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+    if (document.querySelector(`script[data-lib="${src}"]`)) return res();
+    const s = document.createElement("script"); s.src = src;
+    s.onload = () => { s.dataset.lib = src; res(); };
+    s.onerror = e => { s.remove(); rej(e); };
+    document.head.appendChild(s);
   });
 }
 async function makePdf(recs, s, ins) {
-  await Promise.all([loadScript(HTML2PDF), document.fonts.load('16px "Anuphan"'), document.fonts.load('700 16px "Anuphan"'), document.fonts.load('600 16px "Anuphan"'), document.fonts.load('16px "Anton"'), document.fonts.load('12px "Space Mono"')]);
-  const host = document.createElement("div"); host.className = "pdf-host"; host.innerHTML = pdfHTML(recs, s, ins); document.body.appendChild(host);
+  await Promise.all([...PDF_LIBS.map(loadScript), document.fonts.load('16px "Anuphan"'), document.fonts.load('700 16px "Anuphan"'), document.fonts.load('600 16px "Anuphan"'), document.fonts.load('16px "Anton"'), document.fonts.load('12px "Space Mono"')]);
+  const host = document.createElement("div"); host.className = "pdf-host"; document.body.appendChild(host);
   try {
-    return await html2pdf().set({
-      margin: [0, 0, 24, 0], image: { type: "jpeg", quality: .95 },
-      html2canvas: { scale: 2, backgroundColor: "#ffffff", windowWidth: 794 },
-      jsPDF: { unit: "px", format: [794, 1123], hotfixes: ["px_scaling"] }, pagebreak: { mode: ["css", "legacy"], avoid: "tr" }
-    }).from(host.firstElementChild).outputPdf("blob");
+    const pages = buildPdfPages(host, pdfParts(recs, s, ins));
+    const pdf = new jspdf.jsPDF({ unit: "px", format: [794, 1123], hotfixes: ["px_scaling"], compress: true });
+    // วาดทีละหน้า: ไม่ชนขนาด canvas สูงสุดของมือถือ และ scrollX/Y = 0 กันเนื้อหาเลื่อนตามตำแหน่งจอ
+    for (let i = 0; i < pages.length; i++) {
+      const c = await html2canvas(pages[i], { scale: 2, backgroundColor: "#ffffff", windowWidth: 794, scrollX: 0, scrollY: 0, logging: false });
+      if (i) pdf.addPage([794, 1123]);
+      pdf.addImage(c.toDataURL("image/jpeg", .95), "JPEG", 0, 0, 794, 1123);
+      c.width = c.height = 0;
+    }
+    return pdf.output("blob");
   } finally { host.remove(); }
 }
 async function sharePdf(recs, s, ins) {
