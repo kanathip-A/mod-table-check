@@ -178,6 +178,9 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .bchip[aria-pressed=true]{background:var(--ink);color:var(--lime);box-shadow:none}
 .bscroll{display:flex;gap:var(--sp-75);overflow-x:auto;padding:var(--sp-25) var(--sp-200);margin:0 calc(-1*var(--sp-200));scrollbar-width:none}
 .bscroll::-webkit-scrollbar{display:none}
+.bscroll .dchip{position:relative;flex:none;min-height:56px;padding:var(--sp-75) var(--sp-200);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:inherit;font-size:15px;font-weight:700;line-height:20px;letter-spacing:0;white-space:nowrap}
+.dchip small{font-size:12px;line-height:16px;font-weight:600}
+.dchip input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
 .bscroll .bchip{min-width:64px;min-height:52px;font-size:18px;border-radius:var(--r-full);padding:0 var(--sp-200);flex:none}
 
 /* ================= Inputs ================= */
@@ -682,7 +685,7 @@ function renderHome() {
 
   <div class="sec-h">เพิ่มเติม</div>
   <div class="more">
-    <button class="mcard" id="goReport"><div class="pat pat-a"></div><div class="lb"><b>สรุปวันนี้</b><small>ปิดการขาย · PDF</small></div></button>
+    <button class="mcard" id="goReport"><div class="pat pat-a"></div><div class="lb"><b>สรุปวันนี้</b><small>ปิดการขาย · ย้อนหลัง · PDF</small></div></button>
     <button class="mcard" id="goAM"><div class="pat pat-b"></div><div class="lb"><b>หลังบ้าน AM</b><small>วิเคราะห์ทุกสาขา</small></div></button>
   </div>
   <p class="meta" style="justify-content:center;margin-top:var(--sp-300)">มาตรฐาน · ดื่ม ${STD.drink} · จานแรก ${STD.first} · ครบ ${STD.last} นาที</p>
@@ -692,7 +695,7 @@ function renderHome() {
   const nw = () => { vibrate(); newDraft(); go("check"); };
   $("#btnNew").onclick = nw; $("#btnNewTop").onclick = nw; $("#btnNew2").onclick = nw;
   $("#btnSettings").onclick = () => renderSettings(false);
-  $("#goReport").onclick = () => { vibrate(8); go("report"); };
+  $("#goReport").onclick = () => { vibrate(8); reportDate = ""; go("report"); };
   $("#goAM").onclick = () => { vibrate(8); go("am"); };
   detailBack = "home"; bindOpen();
   // ล้างตัวจับเวลาเดิมก่อนเสมอ ไม่งั้นทุกครั้งที่วาดใหม่จะซ้อนตัวจับเวลาเพิ่มเป็นทวีคูณ แล้วจอกระพริบถี่ขึ้นเรื่อยๆ
@@ -704,7 +707,7 @@ function subOf(r) {
 }
 function bindOpen() {
   $$("[data-open]").forEach(b => b.onclick = () => {
-    const r = records.find(x => x.id === b.dataset.open);
+    const r = findRec(b.dataset.open);
     if (!r) return;
     vibrate(8);
     if (r.lastTime) { detailId = r.id; go("detail"); }                 // ปิดแล้ว → ดูอย่างเดียว
@@ -965,7 +968,7 @@ async function moveTable(d, dirty) {
 
 /* ================= Detail (locked, read-only) ================= */
 function renderDetail() {
-  const r = records.find(x => x.id === detailId); if (!r) return go("home");
+  const r = findRec(detailId); if (!r) return go("home");
   compute(r);
   const res = (min, lim) => min == null ? "" : badge(min, lim, "");
   const waited = (r.waited && r.waited.length ? r.waited : []).join(", ");
@@ -1056,35 +1059,98 @@ function tilesHTML(s, extra) {
 const skeleton = `<div class="tiles">${'<div class="tile skel"></div>'.repeat(4)}</div><div class="skel" style="height:180px;margin-top:var(--sp-300)"></div><div class="skel" style="height:140px;margin-top:var(--sp-100)"></div>`;
 
 /* ================= Report (สรุปปิดการขาย) ================= */
+let reportDate = "";            // "" = วันนี้ · ไม่ว่าง = สรุป/ปิดการขายย้อนหลังของวันนั้น
+const dayCache = {};            // "สาขา|วันที่" → โต๊ะของวันย้อนหลังที่ดึงจากชีท
+const repDay = () => reportDate || dstr();
+const isPast = () => repDay() !== dstr();
+const dayKey = d => settings.branch + "|" + d;
+/** โต๊ะของวันนั้น: รวมข้อมูลบนชีทกับในเครื่อง (ที่อาจยังไม่ได้ส่ง) ใช้ตัวที่ใหม่กว่า */
+function recsOf(date) {
+  const m = new Map();
+  for (const r of [...(dayCache[dayKey(date)] || []), ...records.filter(r => r.date === date && r.branch === settings.branch)]) {
+    const o = m.get(r.id); if (!o || (r.updatedAt || "") >= (o.updatedAt || "")) m.set(r.id, r);
+  }
+  return [...m.values()].map(compute);
+}
+const findRec = id => records.find(x => x.id === id) || Object.values(dayCache).flat().find(x => x.id === id);
+async function loadDay(date) {
+  const key = dayKey(date), j = await apiGet({ action: "list", branch: settings.branch, date });
+  if (!j.ok) throw new Error(j.error);
+  dayCache[key] = j.records;
+  if (j.close) { closes[key] = j.close; save(LS.closes, closes); }
+}
+const REPORT_DAYS = 7;
+function dayChipsHTML() {
+  const sel = repDay(), days = Array.from({ length: REPORT_DAYS }, (_, i) => daysAgo(i));
+  if (!days.includes(sel)) days.push(sel);
+  return days.map(d => {
+    const [y, m, dd] = d.split("-").map(Number);
+    const label = d === dstr() ? "วันนี้" : new Date(y, m - 1, dd).toLocaleDateString("th-TH", { weekday: "short", day: "numeric", month: "short" });
+    const st = closes[dayKey(d)] ? ["ปิดแล้ว", "var(--green)"] : d !== dstr() && recsOf(d).length ? ["ยังไม่ปิด", "var(--red)"] : null;
+    return `<button class="bchip dchip" data-day="${d}" aria-pressed="${d === sel}">${label}${st ? `<small style="color:${d === sel ? "inherit" : st[1]}">${st[0]}</small>` : ""}</button>`;
+  }).join("") + `<label class="bchip dchip">เลือกวัน<small>ย้อนหลัง</small><input type="date" id="dayPick" max="${dstr()}" value="${sel}" aria-label="เลือกวันที่ย้อนหลัง"></label>`;
+}
+function bindDays() {
+  const pick = d => { if (!d || d > dstr() || d === repDay()) return; reportDate = d === dstr() ? "" : d; vibrate(6); renderReport(); };
+  $$("[data-day]").forEach(b => b.onclick = () => pick(b.dataset.day));
+  const i = $("#dayPick"); if (i) { i.onclick = () => { try { i.showPicker(); } catch (_) {} }; i.onchange = () => pick(i.value); }
+}
+/** เช็กทีละวัน (ไม่ยิงพร้อมกัน กันเซิร์ฟเวอร์ล้น) ว่าวันไหนลืมปิดการขาย */
+let scanning = false;
+async function scanDays() {
+  if (scanning || !API) return;
+  scanning = true;
+  const branch = settings.branch;
+  try {
+    for (let i = 1; i < REPORT_DAYS && view === "report" && settings.branch === branch; i++) {
+      const d = daysAgo(i);
+      if (closes[dayKey(d)] || dayCache[dayKey(d)]) continue;
+      await loadDay(d);
+      const box = $("#days");
+      if (view === "report" && box) { box.innerHTML = dayChipsHTML(); bindDays(); }
+    }
+  } catch (e) { console.warn("scan failed", e); }
+  scanning = false;
+}
 async function renderReport(fresh = true) {
-  const today = dstr();
-  const head = closed => `${topbar(`<span class="disp">สรุปวันนี้</span>`, backBtn, `<span class="pill" id="sync"></span>`)}
-  <h1 class="title-xl">${esc(settings.branch)}</h1><p class="meta">${thDate(today)}${closed ? ` · ปิดการขาย ${esc(closed.closedAt)}` : ""}</p>`;
-  const bindBack = () => { $("#btnBack").onclick = () => go("home"); };
-  const today_recs = () => records.filter(r => r.date === today && r.branch === settings.branch).map(compute);
+  const day = repDay(), past = isPast();
+  const head = closed => `${topbar(`<span class="disp">${past ? "สรุปย้อนหลัง" : "สรุปวันนี้"}</span>`, backBtn, `<span class="pill" id="sync"></span>`)}
+  <h1 class="title-xl">${esc(settings.branch)}</h1><p class="meta">${thDate(day)}${closed ? ` · ปิดการขาย ${esc(closed.closedAt)}` : past ? " · ยังไม่ปิดการขาย" : ""}</p>
+  <div class="bscroll" id="days" style="margin-top:var(--sp-100)" role="group" aria-label="เลือกวันที่">${dayChipsHTML()}</div>`;
+  const paint = html => {
+    const x = $("#days") ? $("#days").scrollLeft : 0;
+    $("#app").innerHTML = html; $("#days").scrollLeft = x;
+    $("#btnBack").onclick = () => go("home"); bindDays(); setSync();
+  };
   if (fresh) {
     // แสดงข้อมูลในเครื่องทันที แล้วค่อยรวมข้อมูลจากเครื่องอื่นตามมา
-    if (!today_recs().length) { $("#app").innerHTML = head(closes[settings.branch + "|" + today]) + skeleton; bindBack(); setSync(); }
+    // วันย้อนหลังต้องได้ข้อมูลจากชีทก่อนเสมอ เพราะในเครื่องอาจมีไม่ครบ
+    if (past ? !dayCache[dayKey(day)] : !recsOf(day).length) paint(head(closes[dayKey(day)]) + skeleton);
     else renderReport(false);
-    await Promise.all([flush(), pull()]);
-    if (view !== "report") return;
+    let failed = false;
+    await Promise.all([flush(), past ? loadDay(day).catch(e => { console.warn(e); failed = true; }) : pull()]);
+    if (view !== "report" || repDay() !== day) return;
+    if (failed && !dayCache[dayKey(day)]) {
+      paint(head(closes[dayKey(day)]) + `<div class="empty">โหลดข้อมูลย้อนหลังไม่สำเร็จ<br><button class="btn btn-dark btn-sm" id="retry" style="margin-top:var(--sp-200)">ลองอีกครั้ง</button></div>`);
+      $("#retry").onclick = () => renderReport(); return;
+    }
+    scanDays();
   }
-  const recs = today_recs();
-  const s = stats(recs), ins = insights(s, "วันนี้");
-  const closed = closes[settings.branch + "|" + today];
+  const recs = recsOf(day);
+  const s = stats(recs), ins = insights(s, past ? "ในวันนั้น" : "วันนี้");
+  const closed = closes[dayKey(day)];
   const fails = recs.filter(r => r.overall === "ไม่ผ่าน");
   const y = window.scrollY;
-  $("#app").innerHTML = head(closed) + `<div style="margin-top:var(--sp-200)">${tilesHTML(s)}</div>
+  paint(head(closed) + `<div style="margin-top:var(--sp-200)">${tilesHTML(s)}</div>
   <div class="sec-h">ผ่านตามมาตรฐาน</div><div class="card card-pad">${barsHTML(s)}</div>
   <div class="sec-h">ปัญหาที่พบ</div><div class="card">${insightsHTML(ins)}</div>
   ${fails.length ? `<div class="sec-h">โต๊ะที่ไม่ผ่าน · ${fails.length}</div><div class="list">${fails.map((r, i) => trkHTML(r, i)).join("")}</div>` : ""}
   <div style="margin-top:var(--sp-300);display:flex;flex-direction:column;gap:var(--sp-100)">
-    <button class="btn btn-dark btn-xl" id="btnClose">${ic("storefront")}${closed ? "สรุปปิดการขายใหม่" : "ปิดการขาย และสรุปรายงาน"}</button>
+    <button class="btn btn-dark btn-xl" id="btnClose" ${past && !s.total ? "disabled" : ""}>${ic("storefront")}${closed ? "สรุปปิดการขายใหม่" : past ? "ปิดการขายย้อนหลัง" : "ปิดการขาย และสรุปรายงาน"}</button>
     <button class="btn btn-line btn-xl" id="btnPdf" ${s.total ? "" : "disabled"}>${ic("file-pdf")}แชร์รายงาน PDF เข้า LINE</button>
     <button class="btn btn-out" id="btnLineText" ${s.total ? "" : "disabled"}>${ic("chat-text")}ส่งเป็นข้อความ LINE</button>
-  </div>`;
+  </div>`);
   if (!fresh) window.scrollTo(0, y);
-  bindBack(); setSync();
   detailBack = "report"; bindOpen();
   $("#btnClose").onclick = () => closeDay(recs, s, ins);
   $("#btnPdf").onclick = () => sharePdf(recs, s, ins);
@@ -1093,7 +1159,8 @@ async function renderReport(fresh = true) {
 function reportSummary(s, ins) {
   const n = x => x == null ? "" : +f1(x);
   return {
-    date: dstr(), branch: settings.branch, mod: settings.mod, closedAt: nowHM(),
+    date: repDay(), branch: settings.branch, mod: settings.mod,
+    closedAt: isPast() ? `ย้อนหลัง ${dstr().slice(8)}/${dstr().slice(5, 7)} ${nowHM()}` : nowHM(),
     total: s.total, done: s.done, open: s.open, pass: s.pass, fail: s.fail, passPct: s.passPct,
     drinkPct: pct(s.drink.pass, s.drink.n), firstPct: pct(s.first.pass, s.first.n), lastPct: pct(s.last.pass, s.last.n),
     drinkAvg: n(s.drink.avg), firstAvg: n(s.first.avg), lastAvg: n(s.last.avg),
@@ -1101,8 +1168,8 @@ function reportSummary(s, ins) {
   };
 }
 async function closeDay(recs, s, ins) {
-  if (s.open && !(await iosAlert({ title: `ยังมี ${s.open} โต๊ะที่ไม่ได้ปิด`, text: "โต๊ะเหล่านี้จะไม่นับในผลผ่าน/ไม่ผ่าน ปิดการขายเลยไหม", ok: "ปิดการขาย" }))) return;
-  if (!s.open && !(await iosAlert({ title: "ปิดการขายวันนี้?", text: `สรุป ${s.total} โต๊ะ ส่งให้ AM และบันทึกลงชีท`, ok: "ปิดการขาย" }))) return;
+  if (s.open && !(await iosAlert({ title: `ยังมี ${s.open} โต๊ะที่ไม่ได้ปิด`, text: (isPast() ? thDate(repDay()) + " · " : "") + "โต๊ะเหล่านี้จะไม่นับในผลผ่าน/ไม่ผ่าน ปิดการขายเลยไหม", ok: "ปิดการขาย" }))) return;
+  if (!s.open && !(await iosAlert({ title: isPast() ? "ปิดการขายย้อนหลัง?" : "ปิดการขายวันนี้?", text: `${isPast() ? thDate(repDay()) + " · " : ""}สรุป ${s.total} โต๊ะ ส่งให้ AM และบันทึกลงชีท`, ok: "ปิดการขาย" }))) return;
   Loader.show("กำลังสรุปรายงาน");
   const rep = reportSummary(s, ins);
   try {
@@ -1116,11 +1183,11 @@ async function closeDay(recs, s, ins) {
     await iosAlert({ title: "ส่งสรุปไม่สำเร็จ", text: "ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง", cancel: "" }); return;
   }
   renderReport(false);
-  const share = await celebrate({ ok: true, title: "ปิดการขายแล้ว", text: `${settings.branch} · ตรวจ ${s.total} โต๊ะ · ผ่าน ${s.passPct ?? "–"}%`, primary: `${ic("file-pdf")}แชร์รายงาน PDF เข้า LINE`, primaryTone: "line", secondary: "ภายหลัง" });
+  const share = await celebrate({ ok: true, title: isPast() ? "ปิดการขายย้อนหลังแล้ว" : "ปิดการขายแล้ว", text: `${settings.branch} · ${isPast() ? thDate(repDay()) + " · " : ""}ตรวจ ${s.total} โต๊ะ · ผ่าน ${s.passPct ?? "–"}%`, primary: `${ic("file-pdf")}แชร์รายงาน PDF เข้า LINE`, primaryTone: "line", secondary: "ภายหลัง" });
   if (share) sharePdf(recs, s, ins);
 }
 function reportText(s, ins) {
-  return `📋 รายงานตรวจโต๊ะ MOD\n${settings.branch} · ${thDate(dstr())}\nตรวจ ${s.total} โต๊ะ · ผ่าน ${s.pass}/${s.done} (${s.passPct ?? "-"}%)\n`
+  return `📋 รายงานตรวจโต๊ะ MOD\n${settings.branch} · ${thDate(repDay())}\nตรวจ ${s.total} โต๊ะ · ผ่าน ${s.pass}/${s.done} (${s.passPct ?? "-"}%)\n`
     + `เครื่องดื่ม ${pct(s.drink.pass, s.drink.n) ?? "-"}% · จานแรก ${pct(s.first.pass, s.first.n) ?? "-"}% · จานสุดท้าย ${pct(s.last.pass, s.last.n) ?? "-"}%\n`
     + ins.map(i => "• " + i.t).join("\n");
 }
@@ -1130,17 +1197,17 @@ function pdfParts(recs, s, ins) {
   const sorted = recs.slice().sort((a, b) => toMin(a.orderTime) - toMin(b.orderTime));
   const rows = sorted.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.table)}</b></td><td>${r.orderTime}</td><td>${r.noDrink ? "ไม่สั่ง" : m(r.drinkMin, r.drinkPass)}</td><td>${m(r.firstMin, r.firstPass)}</td><td>${esc(r.firstDish || "")}</td><td>${m(r.lastMin, r.lastPass)}</td><td class="${r.overall === "ผ่าน" ? "ok" : r.overall === "รอ" ? "wait" : "bad"}">${r.overall === "รอ" ? "ยังไม่ปิด" : r.overall}</td><td>${esc(r.lastMod || r.mod)}</td></tr>`);
   const line = (name, o, lim) => { const p = pct(o.pass, o.n); return `<tr><td><b>${name}</b></td><td>≤ ${lim} นาที</td><td><span class="pb" style="background:linear-gradient(90deg,${p >= 80 ? "#12A150" : "#E0262F"} ${p || 0}%,#ECECE6 ${p || 0}%)"></span><span class="${p == null ? "" : p >= 80 ? "ok" : "bad"}">${p ?? "–"}%</span> (${o.pass}/${o.n})</td><td>${f1(o.avg)}</td><td class="${p == null ? "" : p >= 80 ? "ok" : "bad"}">${p == null ? "–" : p >= 80 ? "ผ่าน" : "ต้องแก้ไข"}</td></tr>`; };
-  const closed = closes[settings.branch + "|" + dstr()];
+  const closed = closes[dayKey(repDay())];
   const span = sorted.length ? `${sorted[0].orderTime} – ${sorted[sorted.length - 1].orderTime}` : "–";
   const mods = [...new Set(recs.flatMap(r => [r.mod, r.lastMod]).filter(Boolean))].join(", ") || settings.mod;
   const good = s.passPct != null && s.passPct >= 80;
   const top = `<div class="hd">${logoSVG(64)}<div class="t"><div class="en">MOD TABLE CHECK REPORT</div><div class="th">รายงานสรุปผลการตรวจโต๊ะประจำวัน</div></div>
-      <div class="br">${esc(settings.branch)}<small>${thDate(dstr())}</small></div></div>`;
+      <div class="br">${esc(settings.branch)}<small>${thDate(repDay())}</small></div></div>`;
   const body = `
-      <table class="metaT"><tr><td class="k">สาขา</td><td>${esc(settings.branch)}</td><td class="k">วันที่</td><td>${thDate(dstr())}</td></tr>
+      <table class="metaT"><tr><td class="k">สาขา</td><td>${esc(settings.branch)}</td><td class="k">วันที่</td><td>${thDate(repDay())}</td></tr>
         <tr><td class="k">ผู้สรุปรายงาน</td><td>${esc(settings.mod)}</td><td class="k">เวลาปิดการขาย</td><td>${closed ? esc(closed.closedAt) + " น." : "ยังไม่ปิดการขาย"}</td></tr>
         <tr><td class="k">MOD ที่ตรวจ</td><td>${esc(mods)}</td><td class="k">ช่วงเวลาที่ตรวจ</td><td>${span}</td></tr></table>
-      <div class="verdict ${good ? "ok" : "bad"}"><b>${s.passPct ?? "–"}%</b><div>ผลรวมวันนี้: <b style="font-family:Anuphan;font-size:14px;font-weight:700">${s.passPct == null ? "ยังไม่มีโต๊ะที่ปิด" : good ? "ผ่านเกณฑ์ (≥ 80%)" : "ต่ำกว่าเกณฑ์ 80% ต้องแก้ไข"}</b><br>ผ่าน ${s.pass} · ไม่ผ่าน ${s.fail} · ยังไม่ปิด ${s.open} จากทั้งหมด ${s.total} โต๊ะ</div></div>
+      <div class="verdict ${good ? "ok" : "bad"}"><b>${s.passPct ?? "–"}%</b><div>ผลรวม${isPast() ? "ประจำวัน" : "วันนี้"}: <b style="font-family:Anuphan;font-size:14px;font-weight:700">${s.passPct == null ? "ยังไม่มีโต๊ะที่ปิด" : good ? "ผ่านเกณฑ์ (≥ 80%)" : "ต่ำกว่าเกณฑ์ 80% ต้องแก้ไข"}</b><br>ผ่าน ${s.pass} · ไม่ผ่าน ${s.fail} · ยังไม่ปิด ${s.open} จากทั้งหมด ${s.total} โต๊ะ</div></div>
       <h2><span>01</span>ภาพรวม</h2>
       <div class="kpis">
         <div class="kpi"><div class="k">โต๊ะที่ตรวจ</div><div class="v">${s.total}<small>โต๊ะ</small></div></div>
@@ -1156,7 +1223,7 @@ function pdfParts(recs, s, ins) {
       <table class="t"><tbody><tr><th>#</th><th>โต๊ะ</th><th>สั่ง</th><th>ดื่ม</th><th>จานแรก</th><th>เมนูจานแรก</th><th>ครบ</th><th>ผล</th><th>MOD</th></tr></tbody></table>`;
   const sign = `<div class="sign"><div>MOD ผู้สรุป<br>${esc(settings.mod)}</div><div>ผู้จัดการสาขา</div><div>Area Manager (AM)</div></div>`;
   const foot = `<div class="foot"><span>สร้างจากระบบ MOD Check · ${thDate(dstr())} ${nowHM()} น. · <span class="pno"></span></span><span>มาตรฐาน: เครื่องดื่ม ${STD.drink} · จานแรก ${STD.first} · จานสุดท้าย ${STD.last} นาที · <span style="color:#0B7A3B">เขียว = ผ่าน</span> · <span style="color:#C4161F">แดง = ไม่ผ่าน</span></span></div>`;
-  const top2 = `<div class="hd2"><span>MOD TABLE CHECK REPORT · ${esc(settings.branch)}</span><span>${thDate(dstr())}</span></div>`;
+  const top2 = `<div class="hd2"><span>MOD TABLE CHECK REPORT · ${esc(settings.branch)}</span><span>${thDate(repDay())}</span></div>`;
   return { top, top2, body, table, rows, sign, foot };
 }
 /** จัดเนื้อหาลงหน้า A4 ทีละแถว: แถวไม่ขาดกลางหน้า หัวตารางซ้ำทุกหน้า */
@@ -1219,12 +1286,12 @@ async function sharePdf(recs, s, ins) {
   let blob;
   try { blob = await makePdf(recs, s, ins); }
   catch (e) { console.error(e); Loader.hide(); await iosAlert({ title: "สร้าง PDF ไม่สำเร็จ", text: "ลองอีกครั้ง หรือส่งเป็นข้อความ LINE แทน", cancel: "" }); return; }
-  const name = `MOD_Report_${settings.branch}_${dstr()}.pdf`.replace(/\s+/g, "_");
+  const name = `MOD_Report_${settings.branch}_${repDay()}.pdf`.replace(/\s+/g, "_");
   const file = new File([blob], name, { type: "application/pdf" });
   window.__lastPdf = file;
   Loader.hide();
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "รายงานตรวจโต๊ะ MOD", text: `รายงานตรวจโต๊ะ ${settings.branch} ${thDate(dstr())}` }); return; }
+    try { await navigator.share({ files: [file], title: "รายงานตรวจโต๊ะ MOD", text: `รายงานตรวจโต๊ะ ${settings.branch} ${thDate(repDay())}` }); return; }
     catch (e) { if (e.name === "AbortError") return; }
   }
   // เครื่องที่แชร์ไฟล์ไม่ได้ → ดาวน์โหลด แล้วแนบในแชท LINE เอง
